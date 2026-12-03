@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trust-Sentinel - AI agents for trust, AI security, cyber defence and risk in clinical AI</title>
+<meta name="description" content="Four cooperating AI agents that assess a clinical AI system for trust, AI security, cyber attacks, risk and compliance (UK, EU, US, international). Research prototype for ABH 2027.">
+<link rel="stylesheet" href="css/style.css">
+<style>:root{--brand:#1C2833;--brand-2:#1B6F7A;}
+.consent{position:fixed;inset:0;background:rgba(20,30,40,.72);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.consent .card{max-width:640px}
+table.heat td,table.heat th{width:16%}</style>
+</head>
+<body>
+<div class="consent" id="consent" role="dialog" aria-modal="true" aria-labelledby="consentTitle">
+  <div class="card">
+    <h2 id="consentTitle">Before you start</h2>
+    <p><b>Trust-Sentinel is a research prototype</b> for teaching and evaluation, accompanying an ABH 2027 conference paper and the book <i>Building Trustworthy Clinical AI</i>.</p>
+    <ul>
+      <li>It summarises public frameworks (OWASP, NIST, NCSC, NHS, EU AI Act, ISO) in plain language. It is <b>not legal, regulatory or security advice</b>.</li>
+      <li>Everything runs in your browser. Nothing you type or upload is sent anywhere.</li>
+      <li>Please use made-up examples only: <b>do not enter real patient data, passwords or live security logs</b>.</li>
+    </ul>
+    <label class="check"><input type="checkbox" id="consentOk"> I understand and agree to use it on these terms.</label>
+    <div class="row"><button class="btn3d" id="consentGo" type="button" disabled>Continue to Trust-Sentinel</button></div>
+  </div>
+</div>
+<header class="top">
+  <div class="brand">
+    <div class="cube-wrap" aria-hidden="true"><div class="cube"><span class="f1">Trust</span><span class="f2">AI-Sec</span><span class="f3">Cyber</span><span class="f4">Risk</span><span class="f5">Law</span><span class="f6">Plan</span></div></div>
+    <div>
+      <h1>Trust-Sentinel</h1>
+      <p>Four AI agents for trust, AI security, cyber defence and risk in clinical AI</p>
+    </div>
+  </div>
+  <nav class="top-actions" aria-label="Main actions">
+    <button class="btn3d gold" id="btnTour" type="button">▶ Guided tour</button>
+    <a class="btn3d light" href="guide.html">User guide</a>
+    <button class="btn3d light" id="btnFeedback" type="button">Give feedback</button>
+    <button class="btn3d light" id="btnReport" type="button">Export report</button>
+  </nav>
+</header>
+<div class="banner" role="note"><b>Research prototype.</b> Trust-Sentinel is for teaching and evaluation. It is not legal, regulatory or security advice. Use made-up examples only.</div>
+<main class="layout">
+  <section aria-label="Tools">
+    <div class="tiles" id="tiles"></div>
+    <div id="panel" aria-live="polite"></div>
+  </section>
+  <aside class="trace card" aria-label="Agent trace">
+    <h2>Agent trace</h2>
+    <p class="hint">Every step the agents take: Perceive, Plan, Act, Check and Explain.</p>
+    <div class="row"><button class="btn3d small light" id="btnClear" type="button">Clear</button></div>
+    <ul class="trace-list" id="trace"></ul>
+  </aside>
+</main>
+<div class="tour hidden" id="tour" role="dialog" aria-label="Guided tour"></div>
+<footer class="foot">Trust-Sentinel v1.0.0 · ABH 2027 research prototype · Forti5 Technologies Ltd and CAIDS, UNISA · Open-source (MIT licence) · <a href="https://github.com/Muthuuk/Trust-Sentinel">Source code</a> · <a href="https://colab.research.google.com/github/Muthuuk/Trust-Sentinel/blob/main/notebooks/Trust_Sentinel_Colab.ipynb" target="_blank" rel="noopener">Colab</a> · <a href="guide.html">User guide</a> · <a href="feedback.html">Feedback</a></footer>
+<script>
+(function () {
+  var box = document.getElementById("consent"), ok = document.getElementById("consentOk"), go = document.getElementById("consentGo");
+  try { if (sessionStorage.getItem("ts_consent") === "1") box.style.display = "none"; } catch (e) {}
+  ok.addEventListener("change", function () { go.disabled = !ok.checked; });
+  go.addEventListener("click", function () { box.style.display = "none"; try { sessionStorage.setItem("ts_consent", "1"); } catch (e) {} });
+})();
+</script>
+<script src="js/config.js"></script>
+<script src="js/core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/knowledge.js"></script>
+<script src="js/agents.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

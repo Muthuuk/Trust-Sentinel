@@ -1,0 +1,46 @@
+# Trust-Sentinel
+
+**Four cooperating AI agents for trust, AI security, cyber defence and risk in clinical AI** (ABH 2027 research prototype, companion to the book *Building Trustworthy Clinical AI*)
+
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Muthuuk/Trust-Sentinel/blob/main/notebooks/Trust_Sentinel_Colab.ipynb)
+[![Live app](https://img.shields.io/badge/Live%20app-trust--sentinel.onrender.com-1B6F7A)](https://trust-sentinel.onrender.com)
+[![Licence: MIT](https://img.shields.io/badge/Licence-MIT-blue)](LICENSE)
+
+| | |
+|---|---|
+| **Try the live app** | https://trust-sentinel.onrender.com (the free host can take up to a minute to wake up) |
+| **Run in Google Colab** | [Open the notebook](https://colab.research.google.com/github/Muthuuk/Trust-Sentinel/blob/main/notebooks/Trust_Sentinel_Colab.ipynb): machine-learning attack hunting (Isolation Forest) on the made-up hospital access log. Press **Runtime → Run all**. |
+| **User guide** | [guide.html](https://trust-sentinel.onrender.com/guide.html) |
+| **Give feedback** | [Evaluation form](https://trust-sentinel.onrender.com/feedback.html) (about 8 minutes, anonymous) |
+
+## What it does
+
+Describe a clinical AI system once - its purpose, users, data, where it runs, the kind of AI and the safeguards it has - and choose the regulations to check (UK, EU, US, international). Then:
+
+| Agent | What it does |
+|---|---|
+| 🤝 **Trust agent** | Scores trust out of 100 across the seven V-EGRCSPbyD dimensions (Validation, Ethics, Governance, Risk, Compliance, Security, Privacy) and lists the essential safeguards missing |
+| 🛡️ **AI security agent** | Rates the attacks that apply to the AI itself (OWASP Top 10 for LLM Applications 2025, evasion, poisoning, drift, automation bias) and checks messages for prompt injection and personal data (with the NHS-number check digit) |
+| 🚨 **Cyber attack agent** | Rates attacks on the service (ransomware, phishing, password guessing, insider misuse, supplier compromise, data theft), checks the five Cyber Essentials controls, and hunts for attacks in an access log with rules and robust statistics |
+| ⚖️ **Risk agent** | Builds a DCB0129-style risk register and heat map from clinical hazards plus the other agents' findings; downloads as CSV |
+| 📜 **Compliance** | UK GDPR, MHRA, DCB0129/0160, DTAC, DSPT, Cyber Essentials; EU AI Act, MDR, GDPR, NIS2; HIPAA, FDA, NIST AI RMF; ISO/IEC 42001, 23894, 27001, ISO 14971 / IEC 62304, WHO |
+| 🎯 **Orchestrator** | Merges every finding into one action plan, ranked by how many agents need each safeguard and how serious the risks are |
+
+The author's open-source clinical AI apps (SpA-Sentinel, IBD-Sentinel, VirtualMDT-Rx) and a made-up hospital chatbot serve as worked examples. Everything runs in the browser; nothing is sent anywhere.
+
+## Files
+
+- `js/knowledge.js` - the knowledge base as readable data (safeguards, threats, hazards, regulations, example systems)
+- `js/agents.js` - the four agents and the orchestrator
+- `js/app.js` - the screens; `js/core.js` and `js/charts.js` - shared 3D interface and charts
+- `data/sample_access_log.csv` - made-up hospital access log (made by `data/make_sample_log.py`)
+- `tests/test_agents.js` - run with `node tests/test_agents.js`
+
+## Important
+
+Trust-Sentinel is a research prototype for teaching and evaluation. Its knowledge base summarises public frameworks in plain language and is **not legal, regulatory or security advice**. Always check the official texts and take specialist advice. Do not enter real patient data, passwords or live security logs.
+
+## Author and citation
+
+Prof Muthu Ramachandran, Forti5 Technologies Ltd and CAIDS, University of South Africa (ORCID [0000-0002-5303-3100](https://orcid.org/0000-0002-5303-3100)).
+Please cite using [CITATION.cff](CITATION.cff). Accompanies an ABH 2027 conference paper: [ABH 2027, Rome, 22-23 July 2027](https://abh.scitevents.org/Home.aspx).

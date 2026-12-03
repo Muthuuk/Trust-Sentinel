@@ -1,0 +1,14 @@
+{
+  "title": "Trust-Sentinel: AI agents for trust, AI security, cyber defence and risk management in clinical AI (ABH 2027 research prototype)",
+  "description": "Trust-Sentinel is an open-source suite of four cooperating AI agents that assess a clinical AI system: a trust agent (V-EGRCSPbyD dimensions: validation, ethics, governance, risk, compliance, security, privacy), an AI security agent (OWASP Top 10 for LLM Applications 2025 and classic machine-learning attacks, with a prompt-injection and personal-data checker), a cyber attack agent (health-sector threats, Cyber Essentials controls and access-log attack hunting with rules and robust statistics) and a risk agent (DCB0129-style register and heat map). A compliance agent covers UK, EU, US and international obligations, and an orchestrator merges all findings into one prioritised action plan. It accompanies an ABH 2027 conference paper and the book Building Trustworthy Clinical AI. Research prototype; not legal, regulatory or security advice.",
+  "upload_type": "software",
+  "version": "1.0.0",
+  "license": "MIT",
+  "creators": [
+    {"name": "Ramachandran, Muthu", "affiliation": "Forti5 Technologies Ltd; CAIDS, University of South Africa (UNISA)", "orcid": "0000-0002-5303-3100"}
+  ],
+  "keywords": ["trustworthy AI", "AI security", "prompt injection", "cybersecurity", "risk management", "clinical AI", "AI agents", "EU AI Act", "DCB0129", "ABH 2027"],
+  "related_identifiers": [
+    {"identifier": "https://github.com/Muthuuk/Trust-Sentinel", "relation": "isSupplementTo", "scheme": "url"}
+  ]
+}
