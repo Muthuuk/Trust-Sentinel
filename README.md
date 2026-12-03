@@ -1,6 +1,6 @@
 # Trust-Sentinel
 
-**Four cooperating AI agents for trust, AI security, cyber defence and risk in clinical AI** (ABH 2027 research prototype, companion to the book *Building Trustworthy Clinical AI*)
+**Six cooperating AI agents for trust, ethics, privacy, AI security, cyber defence and risk in clinical AI** (ABH 2027 research prototype, companion to the book *Building Trustworthy Clinical AI*)
 
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Muthuuk/Trust-Sentinel/blob/main/notebooks/Trust_Sentinel_Colab.ipynb)
 [![Live app](https://img.shields.io/badge/Live%20app-trust--sentinel.onrender.com-1B6F7A)](https://trust-sentinel.onrender.com)
@@ -20,10 +20,13 @@ Describe a clinical AI system once - its purpose, users, data, where it runs, th
 | Agent | What it does |
 |---|---|
 | 🤝 **Trust agent** | Scores trust out of 100 across the seven V-EGRCSPbyD dimensions (Validation, Ethics, Governance, Risk, Compliance, Security, Privacy) and lists the essential safeguards missing |
+| ⚖️ **Ethics by Design agent** | Checks the six WHO principles for AI in health and runs a fairness check (sensitivity gap and the four-fifths rule) on results split by patient group |
+| 🔒 **Privacy by Design agent** | Checks the seven UK/EU GDPR principles, screens whether a DPIA is needed, and tests a data extract for re-identification risk (k-anonymity) with generalisation and suppression |
 | 🛡️ **AI security agent** | Rates the attacks that apply to the AI itself (OWASP Top 10 for LLM Applications 2025, evasion, poisoning, drift, automation bias) and checks messages for prompt injection and personal data (with the NHS-number check digit) |
 | 🚨 **Cyber attack agent** | Rates attacks on the service (ransomware, phishing, password guessing, insider misuse, supplier compromise, data theft), checks the five Cyber Essentials controls, and hunts for attacks in an access log with rules and robust statistics |
-| ⚖️ **Risk agent** | Builds a DCB0129-style risk register and heat map from clinical hazards plus the other agents' findings; downloads as CSV |
+| 📋 **Risk agent** | Builds a DCB0129-style risk register and heat map from clinical hazards plus the other agents' findings; downloads as CSV |
 | 📜 **Compliance** | UK GDPR, MHRA, DCB0129/0160, DTAC, DSPT, Cyber Essentials; EU AI Act, MDR, GDPR, NIS2; HIPAA, FDA, NIST AI RMF; ISO/IEC 42001, 23894, 27001, ISO 14971 / IEC 62304, WHO |
+| 🔺 **V model** | Places every safeguard and all seven dimensions on the V-model life cycle (requirements, design, build, verify, validate, operate) and shows the weakest phase |
 | 🎯 **Orchestrator** | Merges every finding into one action plan, ranked by how many agents need each safeguard and how serious the risks are |
 
 The author's open-source clinical AI apps (SpA-Sentinel, IBD-Sentinel, VirtualMDT-Rx) and a made-up hospital chatbot serve as worked examples. Everything runs in the browser; nothing is sent anywhere.
@@ -31,7 +34,7 @@ The author's open-source clinical AI apps (SpA-Sentinel, IBD-Sentinel, VirtualMD
 ## Files
 
 - `js/knowledge.js` - the knowledge base as readable data (safeguards, threats, hazards, regulations, example systems)
-- `js/agents.js` - the four agents and the orchestrator
+- `js/agents.js` - the agents and the orchestrator
 - `js/app.js` - the screens; `js/core.js` and `js/charts.js` - shared 3D interface and charts
 - `data/sample_access_log.csv` - made-up hospital access log (made by `data/make_sample_log.py`)
 - `tests/test_agents.js` - run with `node tests/test_agents.js`

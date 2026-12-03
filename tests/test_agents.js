@@ -58,4 +58,28 @@ const nodata = A.cyberAgent(Object.assign({}, bare, { data: "none", deploy: "bro
 assert.ok(!nodata.includes("EXFIL") && !nodata.includes("INSIDER"));
 assert.ok(A.cyberAgent(bare).threats.some((t) => t.id === "EXFIL"));
 
+// Ethics by Design: six WHO principles; fairness flags a 30-point sensitivity gap but not a 3-point one
+assert.strictEqual(o.ethics.principles.length, 6);
+const unfair = A.fairness([{ group: "Men", tp: 82, fn: 18, fp: 30, tn: 370 }, { group: "Women", tp: 52, fn: 48, fp: 15, tn: 385 }]);
+assert.strictEqual(unfair.colour, "red"); assert.strictEqual(unfair.worst, "Women"); assert.ok(Math.abs(unfair.gap - 0.3) < 1e-9);
+assert.strictEqual(A.fairness([{ group: "Men", tp: 80, fn: 20, fp: 30, tn: 370 }, { group: "Women", tp: 77, fn: 23, fp: 28, tn: 372 }]).colour, "green");
+
+// Privacy by Design: seven GDPR principles; NHS-number checksum; k-anonymity improves with generalisation and suppression
+assert.strictEqual(o.privacy.principles.length, 7);
+assert.ok(A.nhsNumberValid("9434765919") && !A.nhsNumberValid("9434765918"));
+const [hd, ...ln] = fs.readFileSync(path.join(__dirname, "../data/sample_patients.csv"), "utf8").trim().split("\n");
+const pcols = hd.split(","), pts = ln.map((l) => Object.fromEntries(l.split(",").map((v, i) => [pcols[i], v])));
+const QI = ["age", "sex", "postcode"];
+assert.strictEqual(A.kAnonymity(pts, QI, 5).k, 1);
+const l2 = A.generalise(pts, 2);
+assert.ok(A.kAnonymity(l2, QI, 5).rowsAtRisk < A.kAnonymity(A.generalise(pts, 1), QI, 5).rowsAtRisk);
+const sup = A.suppress(l2, QI, 5); assert.ok(A.kAnonymity(sup, QI, 5).passes && sup.length > 50);
+// A system using real patient data with AI should trigger DPIA reasons
+assert.ok(A.privacyAgent(bare).dpia.triggers.length >= 2);
+
+// V model: six phases, all seven dimensions in the grid, and a weakest phase
+assert.strictEqual(o.vm.phases.length, 6);
+assert.deepStrictEqual(Object.keys(o.vm.grid).sort(), ["C", "E", "G", "P", "R", "S", "V"]);
+assert.ok(o.vm.phases.some((p) => p.id === o.vm.weakest.id));
+
 console.log("Trust-Sentinel: all agent tests passed");

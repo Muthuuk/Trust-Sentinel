@@ -23,47 +23,57 @@
   // id, text, dimension, weight (1 = good practice, 2 = important, 3 = essential), group shown in the form
   const CONTROLS = [
     // Validation
-    { id: "valInternal", text: "Tested on held-out data, with results published", dim: "V", w: 2, group: "Evidence" },
-    { id: "valExternal", text: "Tested on data from another hospital or population (external validation)", dim: "V", w: 3, group: "Evidence" },
-    { id: "valClinical", text: "Evaluated by clinicians in a pilot or silent-mode study", dim: "V", w: 3, group: "Evidence" },
-    { id: "monitor", text: "Performance and data drift monitored after go-live", dim: "V", w: 2, group: "Evidence" },
+    { id: "valInternal", text: "Tested on held-out data, with results published", dim: "V", w: 2, group: "Evidence", phase: "VER" },
+    { id: "valExternal", text: "Tested on data from another hospital or population (external validation)", dim: "V", w: 3, group: "Evidence", phase: "VAL" },
+    { id: "valClinical", text: "Evaluated by clinicians in a pilot or silent-mode study", dim: "V", w: 3, group: "Evidence", phase: "VAL" },
+    { id: "monitor", text: "Performance and data drift monitored after go-live", dim: "V", w: 2, group: "Evidence", phase: "OPS" },
     // Ethics
-    { id: "bias", text: "Checked for unfair performance across age, sex and ethnic groups", dim: "E", w: 3, group: "People" },
-    { id: "explain", text: "Explains each result in plain language (reasons, not just a score)", dim: "E", w: 2, group: "People" },
-    { id: "humanSignoff", text: "A named clinician makes and signs the final decision", dim: "E", w: 3, group: "People" },
-    { id: "patientVoice", text: "Patients or the public involved in design and testing", dim: "E", w: 1, group: "People" },
+    { id: "bias", text: "Checked for unfair performance across age, sex and ethnic groups", dim: "E", w: 3, group: "People", phase: "VER" },
+    { id: "explain", text: "Explains each result in plain language (reasons, not just a score)", dim: "E", w: 2, group: "People", phase: "DES" },
+    { id: "humanSignoff", text: "A named clinician makes and signs the final decision", dim: "E", w: 3, group: "People", phase: "DES" },
+    { id: "patientVoice", text: "Patients or the public involved in design and testing", dim: "E", w: 1, group: "People", phase: "REQ" },
+    { id: "eqia", text: "Equality impact assessment (who could be left out or harmed)", dim: "E", w: 2, group: "People", phase: "REQ" },
+    { id: "access", text: "Accessible: plain language, larger text, screen readers, other languages", dim: "E", w: 1, group: "People", phase: "DES" },
+    { id: "optOut", text: "Patients can opt out or ask for care without the AI", dim: "E", w: 2, group: "People", phase: "DES" },
+    { id: "coi", text: "Conflicts of interest and funding declared", dim: "E", w: 1, group: "People", phase: "REQ" },
+    { id: "green", text: "Environmental cost (energy, hardware) considered", dim: "E", w: 1, group: "People", phase: "DES" },
     // Governance
-    { id: "owner", text: "Named clinical safety officer and accountable owner", dim: "G", w: 3, group: "Organisation" },
-    { id: "modelCard", text: "Model card or documentation of purpose, data and limits", dim: "G", w: 2, group: "Organisation" },
-    { id: "versioning", text: "Version control with release records (e.g. Git + DOI)", dim: "G", w: 1, group: "Organisation" },
-    { id: "training", text: "Users trained, including on the tool's limits", dim: "G", w: 2, group: "Organisation" },
-    { id: "feedback", text: "Route for users to report problems and give feedback", dim: "G", w: 1, group: "Organisation" },
+    { id: "owner", text: "Named clinical safety officer and accountable owner", dim: "G", w: 3, group: "Organisation", phase: "REQ" },
+    { id: "modelCard", text: "Model card or documentation of purpose, data and limits", dim: "G", w: 2, group: "Organisation", phase: "BLD" },
+    { id: "versioning", text: "Version control with release records (e.g. Git + DOI)", dim: "G", w: 1, group: "Organisation", phase: "BLD" },
+    { id: "training", text: "Users trained, including on the tool's limits", dim: "G", w: 2, group: "Organisation", phase: "OPS" },
+    { id: "feedback", text: "Route for users to report problems and give feedback", dim: "G", w: 1, group: "Organisation", phase: "OPS" },
     // Risk
-    { id: "safetyCase", text: "Clinical safety case and hazard log (e.g. DCB0129 / DCB0160)", dim: "R", w: 3, group: "Safety" },
-    { id: "hardRules", text: "Hard safety rules that always override the AI", dim: "R", w: 3, group: "Safety" },
-    { id: "uncertainty", text: "Flags uncertainty or out-of-range input instead of guessing", dim: "R", w: 2, group: "Safety" },
-    { id: "fallback", text: "Safe fallback when the tool is down (manual process)", dim: "R", w: 2, group: "Safety" },
+    { id: "safetyCase", text: "Clinical safety case and hazard log (e.g. DCB0129 / DCB0160)", dim: "R", w: 3, group: "Safety", phase: "REQ" },
+    { id: "hardRules", text: "Hard safety rules that always override the AI", dim: "R", w: 3, group: "Safety", phase: "DES" },
+    { id: "uncertainty", text: "Flags uncertainty or out-of-range input instead of guessing", dim: "R", w: 2, group: "Safety", phase: "DES" },
+    { id: "fallback", text: "Safe fallback when the tool is down (manual process)", dim: "R", w: 2, group: "Safety", phase: "OPS" },
     // Compliance
-    { id: "dpia", text: "Data protection impact assessment (DPIA) completed", dim: "C", w: 3, group: "Legal" },
-    { id: "regClass", text: "Medical-device status decided and documented", dim: "C", w: 3, group: "Legal" },
-    { id: "consent", text: "Clear notice to users; consent where needed", dim: "C", w: 2, group: "Legal" },
-    { id: "supplier", text: "Supplier and component assurance (software bill of materials)", dim: "C", w: 1, group: "Legal" },
+    { id: "dpia", text: "Data protection impact assessment (DPIA) completed", dim: "C", w: 3, group: "Legal", phase: "REQ" },
+    { id: "regClass", text: "Medical-device status decided and documented", dim: "C", w: 3, group: "Legal", phase: "REQ" },
+    { id: "consent", text: "Clear notice to users; consent where needed", dim: "C", w: 2, group: "Legal", phase: "DES" },
+    { id: "supplier", text: "Supplier and component assurance (software bill of materials)", dim: "C", w: 1, group: "Legal", phase: "BLD" },
     // Security
-    { id: "auth", text: "User log-in with multi-factor authentication", dim: "S", w: 3, group: "Security" },
-    { id: "roles", text: "Role-based access (people see only what they need)", dim: "S", w: 2, group: "Security" },
-    { id: "https", text: "Encryption in transit (HTTPS)", dim: "S", w: 3, group: "Security" },
-    { id: "patching", text: "Security updates applied within 14 days", dim: "S", w: 3, group: "Security" },
-    { id: "inputCheck", text: "Input checking and output filtering", dim: "S", w: 2, group: "Security" },
-    { id: "rateLimit", text: "Rate limiting and abuse protection", dim: "S", w: 1, group: "Security" },
-    { id: "pentest", text: "Independent penetration test", dim: "S", w: 2, group: "Security" },
-    { id: "auditLog", text: "Tamper-evident audit log of use and decisions", dim: "S", w: 2, group: "Security" },
-    { id: "incidentPlan", text: "Incident response plan, rehearsed", dim: "S", w: 2, group: "Security" },
-    { id: "backups", text: "Tested backups kept offline", dim: "S", w: 2, group: "Security" },
+    { id: "auth", text: "User log-in with multi-factor authentication", dim: "S", w: 3, group: "Security", phase: "BLD" },
+    { id: "roles", text: "Role-based access (people see only what they need)", dim: "S", w: 2, group: "Security", phase: "DES" },
+    { id: "https", text: "Encryption in transit (HTTPS)", dim: "S", w: 3, group: "Security", phase: "BLD" },
+    { id: "patching", text: "Security updates applied within 14 days", dim: "S", w: 3, group: "Security", phase: "OPS" },
+    { id: "inputCheck", text: "Input checking and output filtering", dim: "S", w: 2, group: "Security", phase: "BLD" },
+    { id: "rateLimit", text: "Rate limiting and abuse protection", dim: "S", w: 1, group: "Security", phase: "BLD" },
+    { id: "pentest", text: "Independent penetration test", dim: "S", w: 2, group: "Security", phase: "VER" },
+    { id: "auditLog", text: "Tamper-evident audit log of use and decisions", dim: "S", w: 2, group: "Security", phase: "BLD" },
+    { id: "incidentPlan", text: "Incident response plan, rehearsed", dim: "S", w: 2, group: "Security", phase: "OPS" },
+    { id: "backups", text: "Tested backups kept offline", dim: "S", w: 2, group: "Security", phase: "OPS" },
     // Privacy
-    { id: "minimise", text: "Collects the minimum data needed (or none)", dim: "P", w: 3, group: "Privacy" },
-    { id: "encryptRest", text: "Encryption of stored data", dim: "P", w: 2, group: "Privacy" },
-    { id: "retention", text: "Retention limits and deletion", dim: "P", w: 2, group: "Privacy" },
-    { id: "pseudo", text: "Pseudonymised or synthetic data for development and testing", dim: "P", w: 2, group: "Privacy" },
+    { id: "minimise", text: "Collects the minimum data needed (or none)", dim: "P", w: 3, group: "Privacy", phase: "REQ" },
+    { id: "encryptRest", text: "Encryption of stored data", dim: "P", w: 2, group: "Privacy", phase: "BLD" },
+    { id: "retention", text: "Retention limits and deletion", dim: "P", w: 2, group: "Privacy", phase: "DES" },
+    { id: "pseudo", text: "Pseudonymised or synthetic data for development and testing", dim: "P", w: 2, group: "Privacy", phase: "BLD" },
+    { id: "privacyNotice", text: "Plain-language privacy notice (what data, why, how long, who sees it)", dim: "P", w: 2, group: "Privacy", phase: "DES" },
+    { id: "rights", text: "Process for people's data rights (access, correction, erasure, objection)", dim: "P", w: 2, group: "Privacy", phase: "OPS" },
+    { id: "sharing", text: "Data sharing agreements with every organisation that receives data", dim: "P", w: 2, group: "Privacy", phase: "REQ" },
+    { id: "transfers", text: "Safeguards for any data sent abroad (e.g. adequacy or contract clauses)", dim: "P", w: 2, group: "Privacy", phase: "DES" },
+    { id: "deidTest", text: "Re-identification risk tested (e.g. k-anonymity) before data is shared", dim: "P", w: 2, group: "Privacy", phase: "VER" },
   ];
 
   // Controls that only matter when the system has a given feature. Missing ones are "not applicable".
@@ -75,7 +85,45 @@
     rateLimit: (p) => p.deploy !== "browser",
     auditLog: (p) => p.purpose !== "education",
     regClass: (p) => p.purpose !== "education",
+    optOut: (p) => p.purpose !== "education",
+    rights: (p) => p.data !== "none",
+    sharing: (p) => p.data !== "none",
+    transfers: (p) => p.data !== "none",
+    deidTest: (p) => p.data !== "none",
+    privacyNotice: (p) => p.data !== "none" || p.users !== "clinicians",
   };
+
+  // Life-cycle phases of the V model: the left arm specifies and builds, the right arm checks each level.
+  // Requirements are proven by clinical validation, design by verification testing; build sits at the base.
+  const PHASES = [
+    { id: "REQ", name: "Requirements", arm: "left", pair: "VAL" },
+    { id: "DES", name: "Design", arm: "left", pair: "VER" },
+    { id: "BLD", name: "Build", arm: "base" },
+    { id: "VER", name: "Verify (testing)", arm: "right", pair: "DES" },
+    { id: "VAL", name: "Validate (clinical)", arm: "right", pair: "REQ" },
+    { id: "OPS", name: "Operate and monitor", arm: "after" },
+  ];
+
+  /* Ethics by Design: the six WHO principles for AI in health, with the safeguards that give evidence for each. */
+  const ETHICS_PRINCIPLES = [
+    { name: "Protect human autonomy", plain: "People, not machines, stay in control of care decisions; patients can say no.", controls: ["humanSignoff", "optOut", "consent", "explain"] },
+    { name: "Promote well-being, safety and the public interest", plain: "The tool does more good than harm and is safe and accurate.", controls: ["valExternal", "valClinical", "hardRules", "safetyCase", "monitor"] },
+    { name: "Ensure transparency, explainability and intelligibility", plain: "People can understand what the tool does, how well it works and why it gave an answer.", controls: ["explain", "modelCard", "privacyNotice"] },
+    { name: "Foster responsibility and accountability", plain: "Someone is answerable, mistakes can be traced and people can complain or get redress.", controls: ["owner", "auditLog", "feedback", "coi"] },
+    { name: "Ensure inclusiveness and equity", plain: "It works fairly for everyone, whatever their age, sex, ethnicity, disability or language.", controls: ["bias", "eqia", "access", "patientVoice"] },
+    { name: "Promote AI that is responsive and sustainable", plain: "It is monitored and improved in use, and its environmental and financial cost is justified.", controls: ["monitor", "feedback", "green", "training"] },
+  ];
+
+  /* Privacy by Design: the seven UK GDPR principles (Article 5), with the safeguards that give evidence for each. */
+  const PRIVACY_PRINCIPLES = [
+    { name: "Lawfulness, fairness and transparency", plain: "A legal reason to use the data, used in ways people would expect, and explained to them.", controls: ["dpia", "privacyNotice", "consent"] },
+    { name: "Purpose limitation", plain: "Data is used only for the purpose people were told about.", controls: ["dpia", "sharing"] },
+    { name: "Data minimisation", plain: "Only the data really needed is collected.", controls: ["minimise", "pseudo"] },
+    { name: "Accuracy", plain: "Data is kept correct and up to date, and people can correct it.", controls: ["rights", "monitor"] },
+    { name: "Storage limitation", plain: "Data is kept no longer than needed, then deleted.", controls: ["retention"] },
+    { name: "Integrity and confidentiality (security)", plain: "Data is protected against loss, theft and misuse.", controls: ["encryptRest", "https", "roles", "auth", "deidTest", "transfers"] },
+    { name: "Accountability", plain: "The organisation can show how it complies.", controls: ["dpia", "owner", "auditLog", "rights"] },
+  ];
 
   /* AI threats. `when` says which systems the threat applies to. Severity 1-5 (impact on patients or data). */
   const AI_THREATS = [
@@ -205,7 +253,7 @@
       controls: ["https", "consent", "auth", "patching"] },
   };
 
-  const api = { DIMENSIONS, CONTROLS, APPLIES, AI_THREATS, CYBER_THREATS, HAZARDS, REGULATIONS, PROFILES };
+  const api = { DIMENSIONS, CONTROLS, APPLIES, PHASES, ETHICS_PRINCIPLES, PRIVACY_PRINCIPLES, AI_THREATS, CYBER_THREATS, HAZARDS, REGULATIONS, PROFILES };
   global.TSKnowledge = api;
   if (typeof module !== "undefined") module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

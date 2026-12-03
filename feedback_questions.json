@@ -40,12 +40,15 @@
     "options": [
       "System to assess",
       "Trust agent",
+      "Ethics by Design (fairness check)",
+      "Privacy by Design (DPIA, k-anonymity)",
       "AI security agent",
       "Message checker",
       "Cyber attack agent",
       "Access-log hunt",
       "Risk register",
       "Compliance",
+      "V model",
       "Action plan"
     ],
     "required": true

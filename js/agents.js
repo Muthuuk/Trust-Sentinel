@@ -6,6 +6,9 @@
  *   cyberAgent       attacks on the service around the AI, against Cyber Essentials-style controls
  *   analyseLog       finds attack patterns in an access log (statistics + rules) and suggests a response
  *   riskAgent        builds a risk register (clinical hazards + the other agents' findings)
+ *   ethicsAgent      Ethics by Design: the six WHO principles, plus a fairness check of results by patient group
+ *   privacyAgent     Privacy by Design: the seven UK GDPR principles, DPIA screening and a re-identification (k-anonymity) check
+ *   vModel           where each safeguard sits on the V model of the life cycle, and which phases are weak
  *   complianceAgent  obligations for the chosen jurisdictions (UK, EU, US, International)
  *   orchestrate      runs everything and merges the actions into one prioritised plan
  *
@@ -216,6 +219,117 @@
     return { rows, grid, unacceptable: rows.filter((r) => r.score >= 10).length };
   }
 
+
+  /* ---------------- Ethics by Design ---------------- */
+  function principleStatus(p, list) {
+    return list.map((pr) => {
+      const rel = pr.controls.filter((id) => applies(p, id));
+      const ok = rel.filter((id) => has(p, id));
+      const pct = rel.length ? Math.round((100 * ok.length) / rel.length) : 100;
+      const b = pct >= 75 ? ["Strong", "green"] : pct >= 40 ? ["Partial", "amber"] : ["Weak", "red"];
+      return Object.assign({}, pr, { score: pct, status: b[0], colour: b[1], missing: rel.filter((id) => !has(p, id)).map((id) => CTRL[id].text) });
+    });
+  }
+  /* Fairness check on results split by patient group.
+   * groups: [{group, tp, fn, fp, tn}] - counts of true/false positives/negatives for each group.
+   * Sensitivity = share of real cases the tool caught; selection rate = share of people it flagged.
+   * Equal-opportunity gap = biggest difference in sensitivity; disparate-impact ratio = lowest / highest
+   * selection rate (below 0.8 fails the "four-fifths" rule of thumb). */
+  function fairness(groups) {
+    const g = groups.map((x) => {
+      const tp = +x.tp || 0, fn = +x.fn || 0, fp = +x.fp || 0, tn = +x.tn || 0, n = tp + fn + fp + tn;
+      return { group: x.group, n, sens: tp + fn ? tp / (tp + fn) : 0, fpr: fp + tn ? fp / (fp + tn) : 0, sel: n ? (tp + fp) / n : 0, missed: fn };
+    }).filter((x) => x.n > 0);
+    if (g.length < 2) return { groups: g, findings: ["Enter at least two groups to compare."], level: "Not enough data", colour: "amber" };
+    const sens = g.map((x) => x.sens), sel = g.map((x) => x.sel);
+    const gap = Math.max(...sens) - Math.min(...sens);
+    const di = Math.max(...sel) ? Math.min(...sel) / Math.max(...sel) : 1;
+    const worst = g.reduce((a, b) => (b.sens < a.sens ? b : a));
+    const findings = [];
+    if (gap >= 0.1) findings.push(`The tool misses more real cases in ${worst.group}: it catches ${Math.round(worst.sens * 100)}% of them vs ${Math.round(Math.max(...sens) * 100)}% in the best-served group (gap ${Math.round(gap * 100)} points).`);
+    if (di < 0.8) findings.push(`Some groups are flagged much less often: lowest/highest flag rate = ${di.toFixed(2)}, below the 0.8 "four-fifths" rule of thumb.`);
+    if (!findings.length) findings.push("No large differences between groups on these results (sensitivity gap under 10 points; flag-rate ratio 0.8 or above).");
+    const unfair = gap >= 0.1 || di < 0.8;
+    return { groups: g, gap, di, worst: worst.group, findings, level: unfair ? "Unfair results" : "No large gaps", colour: unfair ? (gap >= 0.2 ? "red" : "amber") : "green" };
+  }
+  function ethicsAgent(profile) {
+    const p = normalise(profile);
+    const principles = principleStatus(p, K.ETHICS_PRINCIPLES);
+    const overall = Math.round(principles.reduce((a, x) => a + x.score, 0) / principles.length);
+    return Object.assign({ principles, overall }, band(overall));
+  }
+
+  /* ---------------- Privacy by Design ---------------- */
+  function dpiaScreen(p) {
+    const triggers = [];
+    if (p.data !== "none") triggers.push("Health data is special-category data under UK and EU GDPR");
+    if ((p.models.includes("ml") || p.models.includes("llm")) && p.data !== "none") triggers.push("Innovative technology (AI) is used on personal data");
+    if (p.data !== "none" && (p.agentic || !has(p, "humanSignoff"))) triggers.push("Decisions with significant effects could be automated without a human");
+    if (p.data !== "none" && p.users !== "clinicians") triggers.push("Patients, who may be vulnerable, use the system directly");
+    if (p.data !== "none" && p.deploy === "ehr") triggers.push("Data is combined from the hospital record system");
+    const need = triggers.length >= 2 ? "DPIA required" : triggers.length ? "DPIA advised" : "DPIA not needed for personal data (none is processed) - record this decision";
+    return { triggers, need, colour: triggers.length >= 2 ? (has(p, "dpia") ? "green" : "red") : triggers.length ? "amber" : "green", done: has(p, "dpia") };
+  }
+  function privacyAgent(profile) {
+    const p = normalise(profile);
+    const principles = principleStatus(p, K.PRIVACY_PRINCIPLES);
+    const overall = Math.round(principles.reduce((a, x) => a + x.score, 0) / principles.length);
+    return Object.assign({ principles, overall, dpia: dpiaScreen(p) }, band(overall));
+  }
+  /* k-anonymity: every combination of the quasi-identifiers (details that could single someone out when
+   * combined, e.g. age, sex and postcode) should be shared by at least k people. */
+  function kAnonymity(rows, qi, k) {
+    k = k || 5;
+    const key = (r) => qi.map((q) => String(r[q])).join(" | ");
+    const groups = {};
+    rows.forEach((r) => (groups[key(r)] = groups[key(r)] || []).push(r));
+    const sizes = Object.values(groups).map((g) => g.length);
+    const atRisk = Object.entries(groups).filter(([, g]) => g.length < k);
+    const unique = atRisk.filter(([, g]) => g.length === 1).length;
+    return { k: sizes.length ? Math.min(...sizes) : 0, target: k, classes: sizes.length, rowsAtRisk: atRisk.reduce((a, [, g]) => a + g.length, 0), unique,
+      examples: atRisk.slice(0, 6).map(([kk, g]) => ({ combo: kk, count: g.length })), passes: sizes.length ? Math.min(...sizes) >= k : false };
+  }
+  /* Generalise (make details less exact). Level 1: age to 10-year bands, postcode district to area letters.
+   * Level 2: age to 20-year bands and postcode removed. */
+  function generalise(rows, level) {
+    level = level || 1;
+    const span = level >= 2 ? 20 : 10;
+    return rows.map((r) => {
+      const o = Object.assign({}, r);
+      const age = parseInt(o.age, 10);
+      if (!isNaN(age)) { const a = Math.floor(age / span) * span; o.age = `${a}-${a + span - 1}`; }
+      if (o.postcode !== undefined) {
+        const m = String(o.postcode).trim().toUpperCase().match(/^[A-Z]+/);
+        o.postcode = level >= 2 ? "(removed)" : m ? m[0] : o.postcode;
+      }
+      return o;
+    });
+  }
+  /* Suppress: leave out the people whose combination is still shared by fewer than k. */
+  function suppress(rows, qi, k) {
+    const key = (r) => qi.map((q) => String(r[q])).join(" | ");
+    const n = {};
+    rows.forEach((r) => (n[key(r)] = (n[key(r)] || 0) + 1));
+    return rows.filter((r) => n[key(r)] >= k);
+  }
+
+  /* ---------------- V model ---------------- */
+  function vModel(profile) {
+    const p = normalise(profile);
+    const phases = K.PHASES.map((ph) => {
+      const cs = K.CONTROLS.filter((c) => c.phase === ph.id && applies(p, c.id));
+      const got = cs.filter((c) => has(p, c.id));
+      const pct = cs.length ? Math.round((100 * got.reduce((a, c) => a + c.w, 0)) / cs.reduce((a, c) => a + c.w, 0)) : 100;
+      return Object.assign({}, ph, { score: pct, colour: pct >= 75 ? "green" : pct >= 40 ? "amber" : "red", missing: cs.filter((c) => !has(p, c.id)) });
+    });
+    // grid: dimension x phase -> [present, applicable]
+    const grid = {};
+    Object.keys(K.DIMENSIONS).forEach((d) => (grid[d] = Object.fromEntries(K.PHASES.map((ph) => [ph.id, [0, 0]]))));
+    K.CONTROLS.forEach((c) => { if (!applies(p, c.id)) return; grid[c.dim][c.phase][1]++; if (has(p, c.id)) grid[c.dim][c.phase][0]++; });
+    const weakest = phases.slice().sort((a, b) => a.score - b.score)[0];
+    return { phases, grid, weakest };
+  }
+
   /* ---------------- 5. Compliance (jurisdictions chosen by the user) ---------------- */
   function complianceAgent(profile, jurisdictions) {
     const p = normalise(profile);
@@ -237,6 +351,7 @@
     const p = normalise(profile);
     const trust = trustAgent(p), sec = aiSecurityAgent(p), cyber = cyberAgent(p);
     const risk = riskAgent(p, sec, cyber), comp = complianceAgent(p, jurisdictions);
+    const ethics = ethicsAgent(p), privacy = privacyAgent(p), vm = vModel(p);
     // Each missing control earns points from every agent that needs it; the most-needed come first.
     const votes = {};
     const vote = (text, pts, who) => { if (!text) return; (votes[text] = votes[text] || { text, pts: 0, by: new Set() }); votes[text].pts += pts; votes[text].by.add(who); };
@@ -245,11 +360,13 @@
     cyber.threats.forEach((t) => t.missing.forEach((m) => vote(m, t.score / 5, "Cyber")));
     risk.rows.forEach((r) => r.actions.forEach((m) => vote(m, r.score / 5, "Risk")));
     comp.jurisdictions.forEach((j) => j.items.forEach((i) => i.missing.forEach((m) => vote(m, 1, "Compliance"))));
+    ethics.principles.forEach((pr) => pr.missing.forEach((m) => vote(m, 1, "Ethics")));
+    privacy.principles.forEach((pr) => pr.missing.forEach((m) => vote(m, 1, "Privacy")));
     const plan = Object.values(votes).sort((a, b) => b.pts - a.pts).map((v) => ({ text: v.text, points: Math.round(v.pts * 10) / 10, agents: [...v.by] }));
-    return { trust, sec, cyber, risk, comp, plan };
+    return { trust, sec, cyber, risk, comp, ethics, privacy, vm, plan };
   }
 
-  const api = { normalise, trustAgent, aiSecurityAgent, scanText, nhsNumberValid, cyberAgent, analyseLog, riskAgent, complianceAgent, orchestrate, riskBand };
+  const api = { normalise, trustAgent, aiSecurityAgent, scanText, nhsNumberValid, cyberAgent, analyseLog, riskAgent, ethicsAgent, fairness, privacyAgent, dpiaScreen, kAnonymity, generalise, suppress, vModel, complianceAgent, orchestrate, riskBand };
   global.TSAgents = api;
   if (typeof module !== "undefined") module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
