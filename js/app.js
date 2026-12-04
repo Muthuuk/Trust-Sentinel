@@ -10,6 +10,9 @@
   const state = { name: Object.keys(K.PROFILES)[0], profile: JSON.parse(JSON.stringify(Object.values(K.PROFILES)[0])), jur: ["UK", "EU", "US", "INT"], log: null };
 
   const pill = (colour, text) => `<span class="pill ${colour}">${esc(text)}</span>`;
+  const COLAB = "https://colab.research.google.com/github/Muthuuk/Trust-Sentinel/blob/main/notebooks/Trust_Sentinel_Colab.ipynb";
+  // Link to the matching part of the Colab notebook, which re-runs this agent's ideas in Python.
+  const colabBtn = (part) => h("div", { class: "row" }, h("a", { class: "btn3d small gold", href: COLAB, target: "_blank", rel: "noopener" }, "Explore in Google Colab"), h("span", { class: "hint" }, `Notebook part ${part}`));
   const chartBox = (svg) => h("div", { class: "chartbox", html: svg });
   const sysLine = () => h("p", { class: "hint", html: `Assessing: <b>${esc(state.name)}</b>. Change the system or its safeguards in <a href="#" id="goProfile">1. System to assess</a>.` });
   function wireGo(p) { const a = $("#goProfile", p); if (a) a.addEventListener("click", (e) => { e.preventDefault(); Core.open("profile"); }); }
@@ -108,7 +111,7 @@
       h("p", { class: "hint" }, "Enter test results split by patient group: tp = real cases the AI caught, fn = real cases it missed, fp = false alarms, tn = correctly cleared. The agent compares sensitivity (share of real cases caught) and how often each group is flagged. A gap of 10 points or more in sensitivity, or a flag-rate ratio below 0.8 (the 'four-fifths' rule of thumb), is reported as unfair. Example: axial SpA is often diagnosed later in women, so a model trained mostly on men may miss them."),
       h("div", { class: "row" }, ...Object.keys(FAIR_SAMPLES).map((k) => h("button", { class: "btn3d small light", type: "button", onclick: () => { $("#fairIn").value = FAIR_SAMPLES[k]; runFair(); } }, k))),
       h("textarea", { id: "fairIn", style: "min-height:90px;font-family:monospace" }, FAIR_SAMPLES["Unfair model: women missed (made-up)"]),
-      h("div", { class: "row" }, h("button", { class: "btn3d", type: "button", onclick: runFair }, "Check fairness")), h("div", { id: "fairOut" }));
+      h("div", { class: "row" }, h("button", { class: "btn3d", type: "button", onclick: runFair }, "Check fairness")), h("div", { id: "fairOut" }), colabBtn("3: a made-up biased model and the effect of thresholds"));
     p.append(card, fair);
     wireGo(p);
     Core.trace("Act", `Ethics by Design agent: ${e.overall}/100; weakest principle ${e.principles.slice().sort((a, b) => a.score - b.score)[0].name}.`, e.colour === "red" ? "alert" : "check");
@@ -144,7 +147,7 @@
         h("button", { class: "btn3d small", type: "button", onclick: () => showK(1) }, "Step 1: 10-year age bands, postcode area"),
         h("button", { class: "btn3d small", type: "button", onclick: () => showK(2) }, "Step 2: 20-year bands, no postcode"),
         h("button", { class: "btn3d small alt", type: "button", onclick: () => showK(2, true) }, "Step 3: also leave out people still at risk")),
-      h("div", { id: "kOut" }));
+      h("div", { id: "kOut" }), colabBtn("4: the same steps in Python, plus an l-diversity check"));
     p.append(card, kcard);
     wireGo(p);
     Core.trace("Act", `Privacy by Design agent: ${v.overall}/100; ${v.dpia.need}.`, v.colour === "red" ? "alert" : "check");
@@ -195,7 +198,7 @@
       h("p", { class: "hint" }, "The V model shows the life cycle of the AI system. Down the left arm it is specified (requirements, design) and then built; up the right arm each level is checked - testing verifies the design, and clinical validation proves the requirements were met - before it is operated and monitored. Every safeguard belongs to one phase, and the seven V-EGRCSPbyD dimensions (Validation, Ethics, Governance, Risk, Compliance, Security, Privacy) must be built in at every phase, not added at the end."),
       chartBox(vSvg(vm)),
       h("div", { class: "result " + vm.weakest.colour, html: `<p>Weakest phase: <b>${esc(vm.weakest.name)}</b> (${vm.weakest.score}% in place). Start there:</p><ul>${vm.weakest.missing.slice(0, 6).map((c) => `<li>${esc(c.text)} <span class="hint">(${K.DIMENSIONS[c.dim]})</span></li>`).join("")}</ul>` }),
-      h("h3", {}, "Safeguards in place by dimension and phase"), h("div", { html: grid }));
+      h("h3", {}, "Safeguards in place by dimension and phase"), h("div", { html: grid }), colabBtn("1-2: run the agents for all example systems and draw this grid as a heat map"));
     p.append(card);
     wireGo(p);
     Core.trace("Explain", `V model: weakest phase ${vm.weakest.name} (${vm.weakest.score}%).`, "check");
@@ -245,7 +248,7 @@
       h("p", { class: "hint" }, "Load the made-up two-week log of an imaginary hospital (699 events, 12 staff, three hidden attacks) or upload your own CSV with the columns time, user, ip, country, action (login_ok, login_fail, view, export) and records. The agent uses rules for password guessing and impossible travel, and statistics for unusual volumes: each person's activity is compared with their own usual level (a robust z-score above 3.5 is flagged). Your file never leaves your browser."),
       h("div", { class: "row" }, h("button", { class: "btn3d light", type: "button", onclick: loadSampleLog }, "Load sample log"),
         h("label", { class: "btn3d light", style: "cursor:pointer" }, "Upload CSV", h("input", { type: "file", accept: ".csv", style: "display:none", onchange: uploadLog }))),
-      h("div", { id: "logOut" }));
+      h("div", { id: "logOut" }), colabBtn("5: a machine-learning model (Isolation Forest) on the same log"));
     p.append(card, logCard);
     wireGo(p);
     if (state.log) showLog();
@@ -360,7 +363,7 @@
     p.append(h("div", { class: "card" }, h("h2", {}, "Frameworks and open sources behind the agents"),
       h("p", { class: "hint" }, "The knowledge base (js/knowledge.js) is a plain-language summary of these sources written for teaching and research. Always check the original."),
       h("div", { html: `<table class="data"><tr><th>Source</th><th>Used for</th></tr>${src.map(([n, u, w]) => `<tr><td><a href="${u}" target="_blank" rel="noopener">${esc(n)}</a></td><td>${esc(w)}</td></tr>`).join("")}</table>` }),
-      h("div", { class: "row" }, h("a", { class: "btn3d gold", href: "https://colab.research.google.com/github/Muthuuk/Trust-Sentinel/blob/main/notebooks/Trust_Sentinel_Colab.ipynb", target: "_blank", rel: "noopener" }, "Open the Colab notebook"))));
+      h("div", { class: "row" }, h("a", { class: "btn3d gold", href: COLAB, target: "_blank", rel: "noopener" }, "Open the Colab notebook"))));
     Core.trace("Perceive", "Listed the frameworks and open sources.");
   }
 

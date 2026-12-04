@@ -9,7 +9,7 @@
 | | |
 |---|---|
 | **Try the live app** | https://trust-sentinel.onrender.com (the free host can take up to a minute to wake up) |
-| **Run in Google Colab** | [Open the notebook](https://colab.research.google.com/github/Muthuuk/Trust-Sentinel/blob/main/notebooks/Trust_Sentinel_Colab.ipynb): machine-learning attack hunting (Isolation Forest) on the made-up hospital access log. Press **Runtime → Run all**. |
+| **Run in Google Colab** | [Open the notebook](https://colab.research.google.com/github/Muthuuk/Trust-Sentinel/blob/main/notebooks/Trust_Sentinel_Colab.ipynb): runs the same agent code for four example systems, a V-model heat map, a fairness check on a made-up biased model, a k-anonymity and l-diversity check, and machine-learning attack hunting (Isolation Forest) |
 | **User guide** | [guide.html](https://trust-sentinel.onrender.com/guide.html) |
 | **Give feedback** | [Evaluation form](https://trust-sentinel.onrender.com/feedback.html) (about 8 minutes, anonymous) |
 
@@ -37,6 +37,7 @@ The author's open-source clinical AI apps (SpA-Sentinel, IBD-Sentinel, VirtualMD
 - `js/agents.js` - the agents and the orchestrator
 - `js/app.js` - the screens; `js/core.js` and `js/charts.js` - shared 3D interface and charts
 - `data/sample_access_log.csv` - made-up hospital access log (made by `data/make_sample_log.py`)
+- `tools/export_results.js` - runs the agents from the command line and prints JSON (used by the Colab notebook)
 - `tests/test_agents.js` - run with `node tests/test_agents.js`
 
 ## Important
