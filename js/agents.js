@@ -359,8 +359,14 @@
     const unpinned = pkgs.filter((x) => x.eco === "python" && x.op !== "==");
     if (pkgs.length) add(unpinned.length ? "low" : "good", "Supply chain", unpinned.length ? `${unpinned.length} of ${pkgs.filter((x) => x.eco === "python").length} Python packages have no exact version (==), so a new, untested version could be installed: ${unpinned.slice(0, 6).map((x) => x.name).join(", ")}` : `All ${pkgs.length} packages have versions recorded`);
     const vulnerable = [];
-    pkgs.forEach((x) => (VULN_PKGS[x.eco] || []).forEach(([n, fixed, why]) => { if (x.name === n && x.ver && verLt(x.ver, fixed)) vulnerable.push(`${x.name} ${x.ver} (fixed in ${fixed}) - ${why}`); }));
+    // An exact version (==) below the fix is a known flaw; a minimum version (>=) below the fix only ALLOWS one to be installed.
+    const allowsOld = [];
+    pkgs.forEach((x) => (VULN_PKGS[x.eco] || []).forEach(([n, fixed, why]) => {
+      if (x.name !== n || !x.ver || !verLt(x.ver, fixed)) return;
+      (x.op === "==" ? vulnerable : allowsOld).push(`${x.name} ${x.op === "==" ? x.ver : x.op + x.ver} (fixed in ${fixed}) - ${why}`);
+    }));
     vulnerable.forEach((v) => add("high", "Unsafe package", v));
+    allowsOld.forEach((v) => add("low", "Unsafe package", `Minimum version still allows a flawed release: ${v}. Raise the minimum`));
 
     // 3. Secrets, risky code and personal data
     const secrets = [], personal = [];
@@ -376,7 +382,8 @@
       }
       if (isData(path)) {
         const sample = f.text.slice(0, 200000);
-        const hits = scanText(sample).findings.filter((x) => x.kind === "Personal data");
+        // In project files, count a postcode only in its usual spaced form ("LS17 6AB"): unspaced matches are mostly colour codes or IDs.
+        const hits = scanText(sample).findings.filter((x) => x.kind === "Personal data" && (x.why !== "UK postcode" || /\s/.test(x.match)));
         if (hits.length) personal.push({ where: path, kinds: Array.from(new Set(hits.map((x) => x.why))).slice(0, 3) });
       }
     });
