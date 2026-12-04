@@ -2,7 +2,8 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it using these metadata."
 title: "Trust-Sentinel: AI agents for trust, ethics, privacy, AI security, cyber defence and risk management in clinical AI"
 version: 1.0.0
-date-released: 2026-12-03
+doi: 10.5281/zenodo.24804831
+date-released: 2026-12-04
 license: MIT
 repository-code: "https://github.com/Muthuuk/Trust-Sentinel"
 url: "https://trust-sentinel.onrender.com"

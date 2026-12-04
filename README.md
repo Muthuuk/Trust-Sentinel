@@ -4,6 +4,7 @@
 
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Muthuuk/Trust-Sentinel/blob/main/notebooks/Trust_Sentinel_Colab.ipynb)
 [![Live app](https://img.shields.io/badge/Live%20app-trust--sentinel.onrender.com-1B6F7A)](https://trust-sentinel.onrender.com)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24804831.svg)](https://doi.org/10.5281/zenodo.24804831)
 [![Licence: MIT](https://img.shields.io/badge/Licence-MIT-blue)](LICENSE)
 
 | | |
@@ -47,4 +48,8 @@ Trust-Sentinel is a research prototype for teaching and evaluation. Its knowledg
 ## Author and citation
 
 Prof Muthu Ramachandran, Forti5 Technologies Ltd and CAIDS, University of South Africa (ORCID [0000-0002-5303-3100](https://orcid.org/0000-0002-5303-3100)).
-Please cite using [CITATION.cff](CITATION.cff). Accompanies an ABH 2027 conference paper: [ABH 2027, Rome, 22-23 July 2027](https://abh.scitevents.org/Home.aspx).
+Please cite using [CITATION.cff](CITATION.cff) or:
+
+> Ramachandran, M. (2026). *Trust-Sentinel: AI agents for trust, ethics, privacy, AI security, cyber defence and risk management in clinical AI* (Version 1.0.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24804831
+
+ Accompanies an ABH 2027 conference paper: [ABH 2027, Rome, 22-23 July 2027](https://abh.scitevents.org/Home.aspx).
