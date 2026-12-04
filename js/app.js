@@ -451,7 +451,7 @@
   async function loadPred() { if (!PRED) PRED = await (await fetch("data/predictors.json")).json(); return PRED; }
   async function renderPredict(p) {
     const box = h("div", { class: "card" }, h("h2", {}, "Predict and prevent: learning from real incidents"),
-      h("p", { class: "hint" }, "Three open datasets turn trust management from a checklist into prevention. (1) The US CISA catalogue of vulnerabilities known to be exploited by attackers: a machine-learning model ranks which ones are most likely to be used in ransomware, so the suppliers of your AI system can patch those first. (2) US healthcare breaches reported to the Department of Health and Human Services: a model estimates how likely a breach is to be large, given where patient data is held. (3) Real security and safety incidents involving AI in health: what actually goes wrong. The models are simple, explainable logistic regressions trained on the open data; their accuracy is shown so you can judge how far to trust them."),
+      h("p", { class: "hint" }, "Three open datasets turn trust management from a checklist into prevention. (1) The US CISA catalogue of vulnerabilities known to be exploited by attackers: a machine-learning model ranks which ones are most likely to be used in ransomware, so the suppliers of your AI system can patch those first. (2) US healthcare breaches reported to the Department of Health and Human Services: a model estimates how likely a breach is to be large, given where patient data is held. (3) Real security and safety incidents involving AI in health: what actually goes wrong. (4) A CVE-style check of any AI tool or organisation against the AI Incident Database. The models are simple, explainable logistic regressions trained on the open data; their accuracy is shown so you can judge how far to trust them."),
       h("p", { html: `<span class="hint">Loading the open data...</span>` }));
     p.append(box);
     let d;
@@ -505,7 +505,41 @@
       h("p", { class: "hint", html: `Source: ${gi.n} health-related records among ${gi.total_in_source.toLocaleString()} in the open <i>GenAI &amp; Agentic AI Security Incidents</i> dataset (Guilherme Junior, 2026, CC BY 4.0). Its own documentation warns that most categories and severities are assigned by rules, not human review, so read the counts as a guide to what happens, not as rates.` }),
       chartBox(C.bars("Health-related AI incidents by kind", Object.keys(gi.by_attack_vector).filter((x) => x !== "other").slice(0, 8).map((x) => ({ rce: "Code exec.", deepfake: "Deepfake", misinformation: "Misinfo", "unsafe-advice": "Unsafe advice", "data-exfiltration": "Data theft", "privacy-violation": "Privacy", "auth-bypass": "Log-in bypass", "info-disclosure": "Info leak", "algorithmic-bias": "Bias" })[x] || x), { Incidents: Object.entries(gi.by_attack_vector).filter(([x]) => x !== "other").slice(0, 8).map(([, v]) => v) }, "incidents")),
       h("div", { html: `<p>Recent examples (reviewed real-world records):</p><ul>${gi.examples.slice(0, 8).map((e) => `<li>${e.source ? `<a href="${esc(e.source)}" target="_blank" rel="noopener">${esc(e.title)}</a>` : esc(e.title)} <span class="hint">(${e.year}, ${esc(e.attack_vector)})</span></li>`).join("")}</ul><p class="hint">Each kind links to agents in this app: misinformation and unsafe advice (tile 5, LLM09; tile 7 hazards H1 and H9), data exfiltration and privacy violations (tiles 4 and 6), deepfakes and impersonation (tile 6 phishing), algorithmic bias (tile 3 fairness check).</p>` }));
-    p.append(kev, hhs, inc, colabBtn("6: train and test these models yourself"));
+
+    // (4) AI Incident Database - CVE-style lookup for AI tools and organisations
+    let AIID = null;
+    const aiid = h("div", { class: "card" }, h("h2", {}, "4. Check an AI tool against the AI Incident Database"),
+      h("p", { class: "hint", html: `The <a href="https://incidentdatabase.ai" target="_blank" rel="noopener">AI Incident Database</a> records real-world harms and near-misses caused by AI, much as the CVE list records software flaws. Type an AI product or organisation (for example ChatGPT, Copilot, Gemini, OpenAI, Tesla) to see its recorded incidents, the kinds of harm and how they have grown over time. Use it during procurement: an AI tool with many incidents of one kind needs matching safeguards. <span id="aiidMeta"></span>` }),
+      h("div", { class: "row" }, h("input", { id: "aiidQ", placeholder: "AI tool or organisation, e.g. ChatGPT", style: "flex:1;min-width:200px", onkeydown: (e) => { if (e.key === "Enter") showAiid(); } }),
+        h("label", { class: "check", style: "margin:0" }, h("input", { type: "checkbox", id: "aiidHealth" }), "Health-related only"),
+        h("button", { class: "btn3d small", type: "button", onclick: () => showAiid() }, "Check")),
+      h("div", { class: "row" }, ...["ChatGPT", "OpenAI", "Copilot", "Gemini", "Grok", "Meta", "Tesla", "Deepfake"].map((q) => h("button", { class: "btn3d small light", type: "button", onclick: () => { $("#aiidQ").value = q; showAiid(); } }, q))),
+      h("div", { id: "aiidOut" }));
+    async function showAiid() {
+      const out = $("#aiidOut");
+      try { if (!AIID) AIID = await (await fetch("data/open/aiid_incidents.json")).json(); } catch (e) { out.innerHTML = `<div class="result amber">Could not load the incident data.</div>`; return; }
+      $("#aiidMeta").textContent = `Data: ${AIID.count.toLocaleString()} incidents from the ${AIID.source}, built ${AIID.built}. Licence: CC BY-SA 4.0; cite McGregor (2021).`;
+      const q = ($("#aiidQ").value || "").trim(); const healthOnly = $("#aiidHealth").checked;
+      const re = q ? new RegExp("\\b" + q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i") : null;
+      const hits = AIID.incidents.filter((x) => (!re || re.test(x.title) || x.orgs.some((o) => re.test(o))) && (!healthOnly || x.health));
+      out.innerHTML = "";
+      if (!hits.length) { out.append(h("div", { class: "result green", html: `<p>No recorded incidents match "${esc(q)}"${healthOnly ? " in health" : ""}. That is not proof of safety: many incidents are never reported.</p>` })); return; }
+      const years = {}; hits.forEach((x) => { const y = (x.date || "").slice(0, 4); if (y >= "2016") years[y] = (years[y] || 0) + 1; });
+      const ys = Object.keys(years).sort();
+      const dom = {}; hits.forEach((x) => { const d = x.domain || "Not yet classified"; dom[d] = (dom[d] || 0) + 1; });
+      const doms = Object.entries(dom).sort((a, b) => b[1] - a[1]);
+      const col = hits.length >= 20 ? "red" : hits.length >= 5 ? "amber" : "green";
+      out.append(h("div", { class: "result " + col, html: `<p><b>${hits.length}</b> recorded incident${hits.length > 1 ? "s" : ""}${q ? ` ${hits.length > 1 ? "mention" : "mentions"} "${esc(q)}"` : ""}${healthOnly ? " in health" : ""}; the most recent is from ${esc(hits.reduce((m, x) => (x.date > m ? x.date : m), "") || "unknown")}. Main kinds of harm: ${doms.slice(0, 3).map(([d, n]) => `${esc(d)} (${n})`).join("; ")}.</p>` }));
+      if (ys.length > 1) out.append(chartBox(C.bars(`Incidents by year${q ? ` - ${q}` : ""}`, ys, { Incidents: ys.map((y) => years[y]) }, "incidents")));
+      const advice = { "Malicious actors and misuse": "abuse monitoring, rate limits, identity checks (tiles 5 and 6)", "AI system safety, failures and limitations": "clinical validation, uncertainty flags, human sign-off (tiles 2 and 7)",
+        "Discrimination and toxicity": "fairness testing across patient groups (tile 3)", "Misinformation": "output checks and citing sources, OWASP LLM09 (tile 5)", "Privacy and security": "minimisation, DPIA, encryption (tile 4)",
+        "Human-computer interaction": "training and over-reliance safeguards, hazard H4 (tile 7)", "Socioeconomic and environmental harms": "equality and environmental impact checks (tile 3)" };
+      out.append(h("div", { html: `<table class="data"><tr><th>Kind of harm (MIT risk domain)</th><th>Incidents</th><th>Safeguards to check in Trust-Sentinel</th></tr>${doms.map(([d, n]) => `<tr><td>${esc(d)}</td><td>${n}</td><td>${esc(advice[d] || "-")}</td></tr>`).join("")}</table>` }));
+      out.append(h("div", { html: `<table class="data"><tr><th>Incident</th><th>Date</th><th>What happened</th><th>Organisations involved</th></tr>${hits.slice(0, 20).map((x) => `<tr><td><a href="https://incidentdatabase.ai/cite/${x.id}/" target="_blank" rel="noopener">#${x.id}</a></td><td>${esc(x.date)}</td><td>${esc(x.title)}</td><td>${esc(x.orgs.slice(0, 4).join(", "))}</td></tr>`).join("")}</table>${hits.length > 20 ? `<p class="hint">Showing the 20 most recently added of ${hits.length}. Open each incident for the full reports.</p>` : ""}` }));
+      Core.trace("Check", `AI Incident Database: ${hits.length} incidents for "${q || "all"}".`, hits.length >= 20 ? "alert" : "check");
+      Core.addReport("AI Incident Database check", `<p>${hits.length} incidents for "${esc(q)}"${healthOnly ? " (health)" : ""}: ${doms.map(([d, n]) => `${esc(d)} ${n}`).join("; ")}.</p>`);
+    }
+    p.append(kev, hhs, inc, aiid, colabBtn("6: train and test these models yourself"));
     showKev(); showHhs();
     Core.addReport("Predict and prevent", `<p>Patch-first model ROC AUC ${m.kev.logistic_regression.roc_auc}; breach-size model ROC AUC ${m.hhs.logistic_regression.roc_auc}.</p>`);
   }

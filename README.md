@@ -28,7 +28,7 @@ Describe a clinical AI system once - its purpose, users, data, where it runs, th
 | 📋 **Risk agent** | DCB0129-style register with heat map, knock-on (domino) chains, what-if stress-test scenarios, the prevent/detect/correct mix of safeguards, and an early-warning sign, owner and review date for every risk (after Makhanya, 2024) |
 | 🔎 **Code check (optional)** | Reads a project's files or a public GitHub link inside the browser and flags unsafe packages, secrets in code, personal data in data files, risky code and missing tests, licence or model card; findings feed the risk register |
 | 📜 **Compliance** | UK GDPR, MHRA, DCB0129/0160, DTAC, DSPT, Cyber Essentials; EU AI Act, MDR, GDPR, NIS2; HIPAA, FDA, NIST AI RMF; ISO/IEC 42001, 23894, 27001, ISO 14971 / IEC 62304, WHO |
-| 📈 **Predict & prevent** | Machine-learning models trained on open data: which known-exploited vulnerabilities (CISA KEV) are most likely to be used in ransomware, how likely a healthcare breach is to be large (US HHS breach reports), and what goes wrong with AI in health (GenAI incidents dataset) |
+| 📈 **Predict & prevent** | Machine-learning models trained on open data, plus a CVE-style check of any AI tool against the AI Incident Database: which known-exploited vulnerabilities (CISA KEV) are most likely to be used in ransomware, how likely a healthcare breach is to be large (US HHS breach reports), and what goes wrong with AI in health (GenAI incidents dataset) |
 | 🔺 **V model** | Places every safeguard and all seven dimensions on the V-model life cycle (requirements, design, build, verify, validate, operate) and shows the weakest phase |
 | 🎯 **Orchestrator** | Merges every finding into one action plan, ranked by how many agents need each safeguard and how serious the risks are |
 
@@ -63,6 +63,7 @@ Please cite using [CITATION.cff](CITATION.cff) or:
 |---|---|---|
 | `data/open/cisa_kev.csv` | Ransomware-use predictor and patch-first list (tile 12) | US CISA Known Exploited Vulnerabilities catalogue, via github.com/cisagov/kev-data (US Government work, public domain) |
 | `data/open/hhs_breaches_2021_2023.csv` | Breach-size predictor (tile 12) | US HHS Office for Civil Rights breach portal, cases under investigation 19 Jul 2021 - 10 Aug 2023, copy from github.com/vagombos/Healthcare_Data_Breaches_Analysis (US Government data) |
+| `data/open/aiid_incidents.json` | CVE-style check of AI tools and organisations (tile 12, part 4) | AI Incident Database (incidentdatabase.ai), weekly snapshot of 23 Nov 2026; facts and links only (no report texts); CC BY-SA 4.0 unless otherwise noted; cite McGregor (2021) and each incident. Rebuild with `python tools/build_aiid_index.py` (downloads the latest official snapshot) |
 | `data/open/genai_incidents_health.json` | Health-related AI incidents (tile 12) | Health subset of Guilherme Junior, E. (2026) *GenAI & Agentic AI Security Incidents*, v2.14.0, CC BY 4.0, https://doi.org/10.5281/zenodo.20248675 |
 
 Retrain the models with `python tools/train_predictors.py` (writes `data/predictors.json` and `data/model_metrics.json`).

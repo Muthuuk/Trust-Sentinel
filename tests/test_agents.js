@@ -121,4 +121,8 @@ assert.strictEqual(pred.kev.coef.length, pred.kev.features.length);
 assert.ok(pred.kev.entries.length > 1500 && pred.kev.entries.every((e) => e.p >= 0 && e.p <= 1));
 assert.ok(pred.incidents.n > 100);
 
+// AI Incident Database lookup file: present, linked and searchable
+const aiidData = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "../data/open/aiid_incidents.json"), "utf8"));
+assert.ok(aiidData.count > 1000 && aiidData.incidents.every((x) => Number.isInteger(x.id) && x.title));
+assert.ok(aiidData.incidents.filter((x) => /\bChatGPT/i.test(x.title)).length > 10);
 console.log("Trust-Sentinel: all agent tests passed");
