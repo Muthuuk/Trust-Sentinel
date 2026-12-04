@@ -63,7 +63,7 @@ Please cite using [CITATION.cff](CITATION.cff) or:
 |---|---|---|
 | `data/open/cisa_kev.csv` | Ransomware-use predictor and patch-first list (tile 12) | US CISA Known Exploited Vulnerabilities catalogue, via github.com/cisagov/kev-data (US Government work, public domain) |
 | `data/open/hhs_breaches_2021_2023.csv` | Breach-size predictor (tile 12) | US HHS Office for Civil Rights breach portal, cases under investigation 19 Jul 2021 - 10 Aug 2023, copy from github.com/vagombos/Healthcare_Data_Breaches_Analysis (US Government data) |
-| `data/open/aiid_incidents.json` | CVE-style check of AI tools and organisations (tile 12, part 4) | AI Incident Database (incidentdatabase.ai), weekly snapshot of 23 Nov 2026; facts and links only (no report texts); CC BY-SA 4.0 unless otherwise noted; cite McGregor (2021) and each incident. Rebuild with `python tools/build_aiid_index.py` (downloads the latest official snapshot) |
+| `data/open/aiid_incidents.json` | CVE-style check of AI tools and organisations (tile 12, part 4) | AI Incident Database (incidentdatabase.ai), weekly snapshot of 23 Nov 2026; facts and links only (no report texts); CC BY-SA 4.0 unless otherwise noted; cite McGregor (2021) and each incident. Refreshed automatically every Tuesday by `.github/workflows/refresh-aiid.yml`, which runs `tools/build_aiid_index.py` on the latest official snapshot |
 | `data/open/genai_incidents_health.json` | Health-related AI incidents (tile 12) | Health subset of Guilherme Junior, E. (2026) *GenAI & Agentic AI Security Incidents*, v2.14.0, CC BY 4.0, https://doi.org/10.5281/zenodo.20248675 |
 
 Retrain the models with `python tools/train_predictors.py` (writes `data/predictors.json` and `data/model_metrics.json`).

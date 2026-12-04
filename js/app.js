@@ -518,7 +518,7 @@
     async function showAiid() {
       const out = $("#aiidOut");
       try { if (!AIID) AIID = await (await fetch("data/open/aiid_incidents.json")).json(); } catch (e) { out.innerHTML = `<div class="result amber">Could not load the incident data.</div>`; return; }
-      $("#aiidMeta").textContent = `Data: ${AIID.count.toLocaleString()} incidents from the ${AIID.source}, built ${AIID.built}. Licence: CC BY-SA 4.0; cite McGregor (2021).`;
+      $("#aiidMeta").textContent = `Data: ${AIID.count.toLocaleString()} incidents from the ${AIID.source}, built ${AIID.built}; refreshed automatically every week. Licence: CC BY-SA 4.0; cite McGregor (2021).`;
       const q = ($("#aiidQ").value || "").trim(); const healthOnly = $("#aiidHealth").checked;
       const re = q ? new RegExp("\\b" + q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i") : null;
       const hits = AIID.incidents.filter((x) => (!re || re.test(x.title) || x.orgs.some((o) => re.test(o))) && (!healthOnly || x.health));
