@@ -47,7 +47,9 @@
       $("#btnClear") && $("#btnClear").addEventListener("click", () => { this.clearTrace(); this.reportItems = []; });
       const cfg = global.APP_CONFIG || {};
       $("#btnFeedback") && $("#btnFeedback").addEventListener("click", () => {
-        if (cfg.msFormsUrl && !cfg.msFormsUrl.includes("PASTE")) window.open(cfg.msFormsUrl, "_blank", "noopener");
+        // Open the in-app feedback tile when the app has one; otherwise the form in a new tab.
+        if (window.Core.modules.feedback) window.Core.open("feedback");
+        else if (cfg.msFormsUrl && !cfg.msFormsUrl.includes("PASTE")) window.open(cfg.msFormsUrl, "_blank", "noopener");
         else window.location.href = "feedback.html";
       });
       this.open(opts.modules[0].id);
@@ -113,7 +115,7 @@ h1{color:${cfg.brand || "#1F3A5F"}}table{border-collapse:collapse;width:100%}td,
             h("button", { class: "btn3d small light", type: "button", onclick: () => { if (i > 0) { i--; show(); } } }, "Back"),
             i < steps.length - 1
               ? h("button", { class: "btn3d small", type: "button", onclick: () => { i++; show(); } }, "Next")
-              : h("button", { class: "btn3d small gold", type: "button", onclick: () => { box.classList.add("hidden"); window.location.href = "feedback.html"; } }, "Finish and give feedback"),
+              : h("button", { class: "btn3d small gold", type: "button", onclick: () => { box.classList.add("hidden"); if (window.Core.modules.feedback) window.Core.open("feedback"); else window.location.href = "feedback.html"; } }, "Finish and give feedback"),
             h("button", { class: "btn3d small danger", type: "button", onclick: () => box.classList.add("hidden") }, "Close"))
         );
         box.classList.remove("hidden");

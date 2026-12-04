@@ -346,6 +346,24 @@
     Core.addReport("Action plan", `<ol>${top.map((a) => `<li>${esc(a.text)} (${a.points} points; ${esc(a.agents.join(", "))})</li>`).join("")}</ol>`);
   }
 
+
+  /* ---------- 12. Give feedback (Microsoft Form inside the app) ---------- */
+  function renderFeedback(p) {
+    const cfg = window.APP_CONFIG || {};
+    const url = cfg.msFormsUrl || "";
+    // "&embed=true" asks Microsoft Forms for its frame-friendly layout.
+    const embed = url ? url + (url.includes("?") ? "&" : "?") + "embed=true" : "";
+    const card = h("div", { class: "card" }, h("h2", {}, "Give feedback: help evaluate Trust-Sentinel"),
+      h("p", { class: "hint" }, "Thank you for trying Trust-Sentinel. This short form (about 8 minutes) is the clinical and professional evaluation for the ABH 2027 study. It is anonymous unless you choose to leave an email address. Trust-Sentinel is already selected as the app; please do not enter any patient information."),
+      embed ? h("iframe", { src: embed, title: "Trust-Sentinel feedback form (Microsoft Forms)", style: "width:100%;height:1400px;border:1px solid #D5D8DC;border-radius:12px;background:#fff", loading: "lazy", allow: "clipboard-write", referrerpolicy: "no-referrer" }) : h("div", { class: "result amber", html: "The online form is not set up yet." }),
+      h("div", { class: "row" },
+        embed ? h("a", { class: "btn3d small gold", href: url, target: "_blank", rel: "noopener" }, "Open the form in a new tab") : null,
+        h("a", { class: "btn3d small light", href: "feedback.html" }, "Offline form (saves and emails your answers)")),
+      h("p", { class: "hint" }, "If the form does not show above (some work networks block it), use one of the buttons."));
+    p.append(card);
+    Core.trace("Perceive", "Opened the feedback form.");
+  }
+
   /* ---------- 11. Sources ---------- */
   function renderSources(p) {
     const src = [
@@ -393,6 +411,7 @@
       { id: "vmodel", icon: "🔺", label: "9. V model", desc: "Safeguards across the life cycle", render: renderVModel, color: "#145A32" },
       { id: "plan", icon: "🎯", label: "10. Action plan", desc: "All agents, one priority list", render: renderPlan, color: "#117A65" },
       { id: "sources", icon: "📚", label: "11. Sources", desc: "Frameworks and open data", render: renderSources, color: "#5D6D7E" },
+      { id: "feedback", icon: "📝", label: "12. Give feedback", desc: "8-minute evaluation form", render: renderFeedback, color: "#A04000" },
     ],
     tour,
   });
