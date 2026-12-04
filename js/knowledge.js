@@ -275,6 +275,50 @@
     code: ["Findings from automatic code and package checks on each release", "any high finding", "Technical lead"],
   };
 
+  /* ---- AI components (models, products, suppliers) checked against the AI Incident Database ---- */
+  // Each entry: a name a user might type or that code reveals -> the words searched in incident titles and organisations.
+  const AI_COMPONENTS = [
+    { name: "OpenAI (ChatGPT, GPT models)", match: /openai|chat ?gpt|\bgpt[-\s]?\d|\bo[134]-|whisper/i, terms: ["ChatGPT", "OpenAI", "GPT-4", "GPT-4o", "GPT-5"] },
+    { name: "Google (Gemini)", match: /gemini|bard|vertex|google[-_ ]?gen(erative)?ai|palm/i, terms: ["Gemini", "Bard", "Med-PaLM"] },
+    { name: "Anthropic (Claude)", match: /anthropic|claude/i, terms: ["Claude", "Anthropic"] },
+    { name: "Microsoft (Copilot, Azure OpenAI)", match: /copilot|azure[-_ ]?openai|microsoft/i, terms: ["Copilot", "Bing Chat", "Azure OpenAI"] },
+    { name: "Meta (Llama)", match: /\bllama|meta[-_ ]?ai/i, terms: ["Llama", "Meta AI"] },
+    { name: "xAI (Grok)", match: /\bgrok|\bxai\b/i, terms: ["Grok", "xAI"] },
+    { name: "Mistral AI", match: /mistral/i, terms: ["Mistral"] },
+    { name: "DeepSeek", match: /deepseek/i, terms: ["DeepSeek"] },
+    { name: "Hugging Face models", match: /hugging ?face|transformers|huggingface_hub/i, terms: ["Hugging Face"] },
+    { name: "Amazon (Bedrock, Alexa)", match: /bedrock|amazon|alexa/i, terms: ["Bedrock", "Alexa", "Amazon"] },
+    { name: "Nuance / DAX (clinical dictation)", match: /nuance|\bdax\b/i, terms: ["Nuance", "DAX"] },
+    { name: "Character.AI", match: /character\.?ai/i, terms: ["Character.AI", "Character AI"] },
+    { name: "Facial recognition", match: /face_recognition|deepface|facial recognition|insightface/i, terms: ["facial recognition"] },
+    { name: "Voice cloning / synthetic speech", match: /elevenlabs|voice clon|text.to.speech|\btts\b/i, terms: ["ElevenLabs", "voice clon", "synthetic audio"] },
+  ];
+  // Signs in project code that an AI component is used (package names, imports and model names).
+  const CODE_AI_SIGNALS = [
+    [/^\s*(openai|tiktoken)\b|import openai|from openai|["']gpt-[34o5]/im, "OpenAI (ChatGPT, GPT models)"],
+    [/google-generativeai|google-genai|from google import genai|import google\.generativeai|vertexai|["']gemini-/im, "Google (Gemini)"],
+    [/^\s*anthropic\b|import anthropic|from anthropic|["']claude-/im, "Anthropic (Claude)"],
+    [/azure-ai-openai|AzureOpenAI|azure\.ai\.openai/im, "Microsoft (Copilot, Azure OpenAI)"],
+    [/llama[-_]cpp|llama-index|["']meta-llama\/|ollama/im, "Meta (Llama)"],
+    [/^\s*mistralai\b|from mistralai|["']mistral-/im, "Mistral AI"],
+    [/deepseek/im, "DeepSeek"],
+    [/^\s*(transformers|huggingface[-_]hub|sentence-transformers)\b|from transformers|from huggingface_hub/im, "Hugging Face models"],
+    [/bedrock-runtime|langchain[-_]aws/im, "Amazon (Bedrock, Alexa)"],
+    [/^\s*(face[-_]recognition|deepface|insightface)\b|import face_recognition|from deepface/im, "Facial recognition"],
+    [/^\s*elevenlabs\b|from elevenlabs/im, "Voice cloning / synthetic speech"],
+    [/openai-whisper|import whisper/im, "OpenAI (ChatGPT, GPT models)"],
+  ];
+  // Kind of harm (MIT risk domain) -> the Trust-Sentinel risks it makes more likely.
+  const DOMAIN_RISKS = {
+    "Misinformation": ["H1", "H9", "LLM09"],
+    "AI system safety, failures and limitations": ["H1", "H6", "H10"],
+    "Malicious actors and misuse": ["LLM01", "PHISH", "LLM06"],
+    "Privacy and security": ["H7", "LLM02", "EXFIL"],
+    "Discrimination and toxicity": ["H3"],
+    "Human-computer interaction": ["H4", "H9"],
+    "Socioeconomic and environmental harms": ["H12"],
+  };
+
   const REGULATIONS = {
     UK: { name: "United Kingdom", items: [
       { law: "UK GDPR and Data Protection Act 2018", duty: "Lawful basis for processing health data, a DPIA for high-risk processing, and breach reports to the ICO within 72 hours when required.", controls: ["dpia", "minimise", "incidentPlan"], when: (p) => p.data !== "none", url: "https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/" },
@@ -315,11 +359,11 @@
       controls: ["valInternal", "explain", "humanSignoff", "modelCard", "versioning", "feedback", "hardRules", "https", "minimise", "pseudo"] },
     "VirtualMDT-Rx (prescribing review)": { purpose: "treatment", users: "clinicians", models: ["rules", "ml"], data: "pseudonymised", deploy: "server", agentic: false, rag: false,
       controls: ["valInternal", "explain", "humanSignoff", "modelCard", "versioning", "feedback", "hardRules", "uncertainty", "auditLog", "https", "minimise", "pseudo", "consent", "roles"] },
-    "Example: hospital chatbot using a large language model (made-up)": { purpose: "triage", users: "patients", models: ["llm"], data: "identifiable", deploy: "server", agentic: true, rag: true,
+    "Example: hospital chatbot using a large language model (made-up)": { purpose: "triage", users: "patients", models: ["llm"], components: ["OpenAI (ChatGPT, GPT models)"], data: "identifiable", deploy: "server", agentic: true, rag: true,
       controls: ["https", "consent", "auth", "patching"] },
   };
 
-  const api = { CONTROL_TYPE, controlType, CASCADES, SCENARIOS, KRI, DIMENSIONS, CONTROLS, APPLIES, PHASES, ETHICS_PRINCIPLES, PRIVACY_PRINCIPLES, AI_THREATS, CYBER_THREATS, HAZARDS, REGULATIONS, PROFILES };
+  const api = { AI_COMPONENTS, CODE_AI_SIGNALS, DOMAIN_RISKS, CONTROL_TYPE, controlType, CASCADES, SCENARIOS, KRI, DIMENSIONS, CONTROLS, APPLIES, PHASES, ETHICS_PRINCIPLES, PRIVACY_PRINCIPLES, AI_THREATS, CYBER_THREATS, HAZARDS, REGULATIONS, PROFILES };
   global.TSKnowledge = api;
   if (typeof module !== "undefined") module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

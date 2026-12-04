@@ -20,7 +20,7 @@
   const CTRL = Object.fromEntries(K.CONTROLS.map((c) => [c.id, c]));
 
   function normalise(p) {
-    return Object.assign({ purpose: "triage", users: "both", models: ["ml"], data: "none", deploy: "server", agentic: false, rag: false, iot: false, blockchain: false, controls: [] }, p || {});
+    return Object.assign({ purpose: "triage", users: "both", models: ["ml"], data: "none", deploy: "server", agentic: false, rag: false, iot: false, blockchain: false, components: [], controls: [] }, p || {});
   }
   const has = (p, id) => p.controls.includes(id);
   const applies = (p, id) => (K.APPLIES[id] ? K.APPLIES[id](p) : true);
@@ -205,9 +205,47 @@
    *  - "what if?" scenarios for stress testing (scenarioId), which raise the likelihood of the risks they touch;
    *  - the mix of preventive, detective and corrective safeguards;
    *  - an early-warning sign (key risk indicator), owner and review date for every risk;
-   *  - extra rows from the optional code check (codeRisks).
+   *  - extra rows from the optional code check (codeRisks);
+   *  - evidence from real incidents involving the system's AI components (evidence), raising likelihood by one step.
    */
-  function riskAgent(profile, sec, cyber, scenarioId, codeRisks) {
+  /* ---------------- Incident evidence for the AI components a system uses ----------------
+   * components: names typed in tile 1 or found by the code check (e.g. "OpenAI (ChatGPT, GPT models)").
+   * aiid: the AI Incident Database file (data/open/aiid_incidents.json).
+   * A component with 5 or more recorded incidents of one kind of harm (or 2 or more in health) raises the
+   * likelihood of the matching risks by ONE step. Evidence never lowers a risk: a low count may only mean
+   * few reports, not safety.
+   */
+  function componentTerms(name) {
+    const known = (K.AI_COMPONENTS || []).find((c) => c.name === name || c.match.test(name));
+    if (known) return { name: known.name, terms: known.terms };
+    const t = String(name).replace(/\(.*?\)/g, "").trim();
+    return { name: t, terms: t ? [t] : [] };
+  }
+  function incidentEvidence(components, aiid) {
+    const out = { items: [], bumps: {} };
+    if (!aiid || !aiid.incidents || !components || !components.length) return out;
+    const seen = new Set();
+    components.map(componentTerms).filter((c) => c.terms.length && !seen.has(c.name) && seen.add(c.name)).forEach((c) => {
+      const res = c.terms.map((t) => new RegExp("\\b" + t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"));
+      const hits = aiid.incidents.filter((x) => res.some((re) => re.test(x.title) || x.orgs.some((o) => re.test(o))));
+      const domains = {}, healthDomains = {};
+      hits.forEach((x) => { const d = x.domain || "Not yet classified"; domains[d] = (domains[d] || 0) + 1; if (x.health) healthDomains[d] = (healthDomains[d] || 0) + 1; });
+      const raised = [];
+      Object.entries(domains).forEach(([d, n]) => {
+        const hn = healthDomains[d] || 0;
+        if ((n >= 5 || hn >= 2) && K.DOMAIN_RISKS[d]) K.DOMAIN_RISKS[d].forEach((rid) => {
+          const why = `${c.name}: ${n} recorded incidents of "${d}"${hn ? ` (${hn} in health)` : ""}`;
+          (out.bumps[rid] = out.bumps[rid] || []).push(why); raised.push(rid);
+        });
+      });
+      out.items.push({ name: c.name, terms: c.terms, count: hits.length, health: hits.filter((x) => x.health).length,
+        recent: hits.reduce((m, x) => (x.date > m ? x.date : m), ""), domains: Object.entries(domains).sort((a, b) => b[1] - a[1]),
+        raised: Array.from(new Set(raised)), examples: hits.filter((x) => x.health).concat(hits.filter((x) => !x.health)).slice(0, 4).map((x) => ({ id: x.id, date: x.date, title: x.title })) });
+    });
+    return out;
+  }
+
+  function riskAgent(profile, sec, cyber, scenarioId, codeRisks, evidence) {
     const p = normalise(profile);
     sec = sec || aiSecurityAgent(p); cyber = cyber || cyberAgent(p);
     const rows = [];
@@ -222,6 +260,12 @@
       controls: t.controls, controlsIn: t.controls.filter((id) => has(p, id)).map((id) => CTRL[id].text), actions: t.missing }));
     (codeRisks || []).forEach((c, n) => rows.push({ id: "CODE" + (n + 1), kind: "code", source: "Code check", hazard: c.hazard, sev: c.sev, likelyBefore: c.likely, likely: c.likely,
       controls: [], controlsIn: [], actions: [c.action] }));
+
+    // Real-incident evidence: one step up (never down) for risks linked to the components' recorded harms.
+    if (evidence && evidence.bumps) rows.forEach((r) => {
+      const why = evidence.bumps[r.id];
+      if (why && why.length) { r.likelyBeforeEvidence = r.likely; r.likely = Math.min(5, r.likely + 1); r.evidence = why; }
+    });
 
     // Stress test: raise likelihood for the chosen scenario; a buffer safeguard in place softens it by one step.
     const scenario = (K.SCENARIOS || []).find((x) => x.id === scenarioId) || null;
@@ -392,7 +436,15 @@
     if (!secrets.length) add("good", "Secrets", "No passwords or keys found in the files checked");
     if (!personal.length && files.some((f) => isData(f.path))) add("good", "Personal data", "No NHS numbers, emails, phone numbers or postcodes found in the data files checked");
 
-    // 4. Safeguards the evidence suggests (the user confirms them), and risks to add to the register
+    // 4. AI components used (models, products, suppliers), to be checked against the AI Incident Database
+    const components = [];
+    (K.CODE_AI_SIGNALS || []).forEach(([re, name]) => {
+      const f = files.find((x) => isCode(x.path) || /requirements|package\.json|pyproject|\.toml$/i.test(x.path) ? re.test(x.text) : false);
+      if (f && !components.some((c) => c.name === name)) components.push({ name, where: f.path });
+    });
+    components.forEach((c) => add("info", "AI component", `Uses ${c.name} - checked against the AI Incident Database in the risk register`, c.where));
+
+    // 5. Safeguards the evidence suggests (the user confirms them), and risks to add to the register
     const suggest = [];
     if (modelCard) suggest.push("modelCard");
     if (versioning) suggest.push("versioning");
@@ -412,9 +464,9 @@
     const count = (lv) => findings.filter((x) => x.level === lv).length;
     const summary = { files: files.length, packages: pkgs.length, good: count("good"), high: count("high"), medium: count("medium"), low: count("low") };
     const colour = summary.high ? "red" : summary.medium ? "amber" : "green";
-    const order = { high: 0, medium: 1, low: 2, good: 3 };
+    const order = { high: 0, medium: 1, low: 2, info: 3, good: 4 };
     findings.sort((a, b) => order[a.level] - order[b.level]);
-    return { summary, colour, findings, suggest: Array.from(new Set(suggest)), risks, packages: pkgs };
+    return { summary, colour, findings, suggest: Array.from(new Set(suggest)), risks, packages: pkgs, components };
   }
 
   /* ---------------- Ethics by Design ---------------- */
@@ -549,7 +601,8 @@
     const p = normalise(profile);
     opts = opts || {};
     const trust = trustAgent(p), sec = aiSecurityAgent(p), cyber = cyberAgent(p);
-    const risk = riskAgent(p, sec, cyber, opts.scenario, opts.codeRisks), comp = complianceAgent(p, jurisdictions);
+    const evidence = incidentEvidence(p.components, opts.aiid);
+    const risk = riskAgent(p, sec, cyber, opts.scenario, opts.codeRisks, evidence), comp = complianceAgent(p, jurisdictions);
     const ethics = ethicsAgent(p), privacy = privacyAgent(p), vm = vModel(p);
     // Each missing control earns points from every agent that needs it; the most-needed come first.
     const votes = {};
@@ -561,11 +614,12 @@
     comp.jurisdictions.forEach((j) => j.items.forEach((i) => i.missing.forEach((m) => vote(m, 1, "Compliance"))));
     ethics.principles.forEach((pr) => pr.missing.forEach((m) => vote(m, 1, "Ethics")));
     privacy.principles.forEach((pr) => pr.missing.forEach((m) => vote(m, 1, "Privacy")));
+    evidence.items.filter((i) => i.count).forEach((i) => vote(`Review the ${i.count} recorded incidents for ${i.name} (mainly ${((i.domains.find((d) => d[0] !== "Not yet classified") || i.domains[0])[0]).toLowerCase()}) and confirm matching safeguards with the supplier`, Math.min(12, 3 + i.count / 15), "Incident evidence"));
     const plan = Object.values(votes).sort((a, b) => b.pts - a.pts).map((v) => ({ text: v.text, points: Math.round(v.pts * 10) / 10, agents: [...v.by] }));
-    return { trust, sec, cyber, risk, comp, ethics, privacy, vm, plan };
+    return { trust, sec, cyber, risk, comp, ethics, privacy, vm, plan, evidence };
   }
 
-  const api = { normalise, trustAgent, aiSecurityAgent, scanText, nhsNumberValid, cyberAgent, analyseLog, riskAgent, ethicsAgent, fairness, privacyAgent, dpiaScreen, kAnonymity, generalise, suppress, vModel, complianceAgent, orchestrate, riskBand, codeScan };
+  const api = { normalise, trustAgent, aiSecurityAgent, scanText, nhsNumberValid, cyberAgent, analyseLog, riskAgent, ethicsAgent, fairness, privacyAgent, dpiaScreen, kAnonymity, generalise, suppress, vModel, complianceAgent, orchestrate, riskBand, codeScan, incidentEvidence, componentTerms };
   global.TSAgents = api;
   if (typeof module !== "undefined") module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -125,4 +125,14 @@ assert.ok(pred.incidents.n > 100);
 const aiidData = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "../data/open/aiid_incidents.json"), "utf8"));
 assert.ok(aiidData.count > 1000 && aiidData.incidents.every((x) => Number.isInteger(x.id) && x.title));
 assert.ok(aiidData.incidents.filter((x) => /\bChatGPT/i.test(x.title)).length > 10);
+// Incident evidence: named components are matched, raise linked risks by one step only, and reach the action plan
+const evP = A.normalise(Object.assign({}, bare, { models: ["llm"], components: ["GPT-4o from OpenAI"] }));
+const withEv = A.orchestrate(evP, ["UK"], { aiid: aiidData }), noEv = A.orchestrate(evP, ["UK"]);
+assert.ok(withEv.evidence.items[0].count > 10 && withEv.evidence.items[0].name.startsWith("OpenAI"));
+withEv.risk.rows.filter((r) => r.evidence).forEach((r) => { const before = noEv.risk.rows.find((x) => x.id === r.id); assert.ok(r.likely - before.likely <= 1 && r.likely >= before.likely); });
+assert.ok(withEv.plan.some((a) => a.agents.includes("Incident evidence")));
+assert.strictEqual(A.orchestrate(evP, ["UK"], { aiid: { incidents: [] } }).evidence.items[0].raised.length, 0);
+// Code check finds AI components from packages and imports
+const comp = A.codeScan([{ path: "requirements.txt", text: "openai==1.40.0\n" }, { path: "app.py", text: "from google import genai\n" }]).components.map((c) => c.name);
+assert.ok(comp.includes("OpenAI (ChatGPT, GPT models)") && comp.includes("Google (Gemini)"));
 console.log("Trust-Sentinel: all agent tests passed");
