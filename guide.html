@@ -27,10 +27,12 @@
 
 <h3>🧭 1. System to assess</h3>
 <p>Describe the AI system once: what it is for, who uses it, what patient data it handles, where it runs, what kind of AI it uses (rules, machine learning or a large language model), and whether it can act by itself. Then tick the safeguards it already has, grouped as Evidence, People, Organisation, Safety, Legal, Security and Privacy, and choose the regulations to check (UK, EU, US and international standards). Press <b>Run all the agents</b>. If you change anything, the agents re-run automatically when you open another tile.</p>
+<p><b>Assessing your own AI tool:</b> choose "My own AI system (start blank)", describe it and tick the safeguards it already has. You do not need to upload anything - the questions are enough. Tick "Connects to medical devices or sensors" or "Stores records on a blockchain" if they apply; each adds its own risks.</p>
+<p><b>Optional code check:</b> to add evidence from the code itself, choose the project's files or folder, or paste a public GitHub link. Trust-Sentinel reads the files <i>inside your own browser</i> (nothing is uploaded) and looks for: outdated packages with well-known security flaws; passwords or keys typed into the code; personal data such as NHS numbers or emails in data files and notebooks; risky code (for example switched-off HTTPS checks or loading model files that could run hidden code); and signs of good practice such as tests, a licence, a model card, release records and automatic security checks. Safeguards the code suggests are offered for you to confirm, and serious findings are added to the risk register. Press "Try a made-up risky project" to see an example. The package check uses a short built-in list, so also run <code>pip-audit</code> or <code>npm audit</code> for a full check. Code cannot show clinical validation, governance or training, so the ticks are still needed.</p>
 
 <h3>🤝 2. Trust agent</h3>
 <p>Scores the system out of 100 across seven dimensions, known together as <b>V-EGRCSPbyD</b>: Validation, Ethics, Governance, Risk, Compliance, Security and Privacy, all built in by design. Each safeguard carries a weight (essential 3, important 2, good practice 1), and safeguards that do not apply - such as log-in for a tool that holds no data - are left out. 75 or more is high trust, 50 to 74 developing, under 50 low. The agent lists the essential safeguards still missing.</p>
-<p><b>Example:</b> SpA-Sentinel scores 37/100. It is strong on explanations and safety rules, but as a research prototype it has no external validation, safety case or regulatory decision yet - exactly what must happen before clinical use.</p>
+<p><b>Example:</b> SpA-Sentinel scores 36/100. It is strong on explanations and safety rules, but as a research prototype it has no external validation, safety case or regulatory decision yet - exactly what must happen before clinical use.</p>
 
 
 <h3>⚖️ 3. Ethics by Design</h3>
@@ -51,6 +53,14 @@
 
 <h3>📋 7. Risk agent</h3>
 <p>Builds a risk register in the style of the NHS clinical safety standard <b>DCB0129</b>: clinical hazards for this kind of system (for example, a missed emergency or over-reliance on the tool), plus the high risks passed on by the AI security and cyber agents. Each risk is scored impact (1 to 5) x likelihood (1 to 5), shown on a heat map and given a treatment: 10 or more must be reduced before clinical use. The register downloads as a CSV file for Excel.</p>
+<p>Following recent work on risk management for new technology (Makhanya, 2024), the risk agent adds four things that keep the register a <i>live</i> tool rather than a one-off form:</p>
+<ul>
+<li><b>Knock-on risks (dominoes):</b> connected systems mean one problem sets off others - for example out-of-date software &rarr; an unpatched weakness &rarr; ransomware &rarr; the tool is down &rarr; a red flag is missed. The agent draws the longest chains and lists risks that set off many others first, because fixing the first domino protects the rest.</li>
+<li><b>What if? scenarios (stress testing):</b> buttons for plausible bad days - the cloud provider goes down, ransomware, patients change, a new law, the main developer leaves, demand doubles. Each makes the affected risks more likely, unless a "buffer" safeguard such as tested backups softens it. Watch which risks turn red.</li>
+<li><b>Prevent, detect, correct:</b> safeguards are sorted into those that prevent a problem, detect it, or correct it and recover. Most systems have plenty of the first kind and too few of the other two; the agent warns when that happens.</li>
+<li><b>Early-warning signs, owners and review dates:</b> each risk gets a measurable sign to watch (a <i>key risk indicator</i>, for example "accuracy drops by 5 points or more"), a named role who watches it, and a review date - monthly for red risks, quarterly for amber, yearly for green.</li>
+</ul>
+<p>Two new hazards come from the same work: software, models or devices going out of date, and falling out of line with new laws or guidance. All of this is included in the downloadable register.</p>
 
 <h3>📜 8. Compliance</h3>
 <p>Lists the laws and standards for the jurisdictions you chose, what each asks for, and whether your ticked safeguards provide evidence: for example UK GDPR, MHRA software and AI as a medical device, DCB0129/DCB0160, DTAC, the DSPT and Cyber Essentials (UK); the EU AI Act, Medical Device Regulation, GDPR and NIS2 (EU); HIPAA, FDA guidance and the NIST AI Risk Management Framework (US); and ISO/IEC 42001, ISO/IEC 23894, ISO 14971 with IEC 62304, ISO/IEC 27001 and WHO guidance (international). Each item links to the official text.</p>

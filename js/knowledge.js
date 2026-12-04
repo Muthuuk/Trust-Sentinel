@@ -64,6 +64,7 @@
     { id: "auditLog", text: "Tamper-evident audit log of use and decisions", dim: "S", w: 2, group: "Security", phase: "BLD" },
     { id: "incidentPlan", text: "Incident response plan, rehearsed", dim: "S", w: 2, group: "Security", phase: "OPS" },
     { id: "backups", text: "Tested backups kept offline", dim: "S", w: 2, group: "Security", phase: "OPS" },
+    { id: "lifecycle", text: "Planned update and retirement dates for software, models and devices", dim: "R", w: 2, group: "Safety", phase: "OPS" },
     // Privacy
     { id: "minimise", text: "Collects the minimum data needed (or none)", dim: "P", w: 3, group: "Privacy", phase: "REQ" },
     { id: "encryptRest", text: "Encryption of stored data", dim: "P", w: 2, group: "Privacy", phase: "BLD" },
@@ -205,10 +206,75 @@
     { id: "H8", name: "Wrong medicine or dose suggested", sev: 5, likely: 2, controls: ["hardRules", "humanSignoff", "valClinical"], when: (p) => p.purpose === "treatment" },
     { id: "H9", name: "Patient misunderstands advice and delays care", sev: 4, likely: 3, controls: ["explain", "consent", "patientVoice", "hardRules"], when: (p) => p.users !== "clinicians" },
     { id: "H10", name: "Agent takes an unsafe action on its own", sev: 5, likely: 2, controls: ["humanSignoff", "roles", "auditLog"], when: (p) => p.agentic },
+    // Added from Makhanya (2024), risk management in the era of technological advancements: obsolescence, regulatory change, IoT and blockchain risks.
+    { id: "H11", name: "Software, model or device goes out of date or loses support", sev: 3, likely: 3, controls: ["lifecycle", "patching", "supplier", "versioning"], when: () => true },
+    { id: "H12", name: "Falls out of line with a new law, standard or guidance", sev: 3, likely: 3, controls: ["owner", "regClass", "dpia", "safetyCase"], when: () => true },
+    { id: "H13", name: "Connected medical device or sensor is tampered with or fails", sev: 5, likely: 2, controls: ["auth", "patching", "pentest", "fallback", "monitor"], when: (p) => p.iot },
+    { id: "H14", name: "Personal data written to a blockchain cannot be corrected or erased", sev: 4, likely: 3, controls: ["minimise", "pseudo", "dpia", "rights"], when: (p) => p.blockchain },
   ];
 
   /* Regulations: obligations by jurisdiction. `when` limits an item to systems it applies to;
    * `controls` lists the safeguards that provide evidence for it. */
+  /* ---- Risk management extras (Makhanya 2024: knock-on risks, scenarios, control mix, monitoring) ---- */
+
+  // Every safeguard either PREVENTS a problem, DETECTS it, or CORRECTS it afterwards. A good set has all three.
+  const CONTROL_TYPE = {};
+  ["monitor", "feedback", "uncertainty", "pentest", "auditLog", "bias", "valInternal", "deidTest"].forEach((id) => (CONTROL_TYPE[id] = "detect"));
+  ["fallback", "incidentPlan", "backups", "rights", "optOut"].forEach((id) => (CONTROL_TYPE[id] = "correct"));
+  const controlType = (id) => CONTROL_TYPE[id] || "prevent";
+
+  // Knock-on (cascading) links: when risk FROM happens it makes risk TO more likely.
+  const CASCADES = [
+    ["PHISH", "RANS", "a stolen password lets attackers plant ransomware"], ["PHISH", "EXFIL", "a stolen password opens the door to copying data"],
+    ["BRUTE", "H7", "a guessed password exposes patient records"], ["VULN", "RANS", "an unpatched weakness is a common way in for ransomware"],
+    ["VULN", "H7", "an unpatched weakness can leak data"], ["SUPPLY", "VULN", "a compromised supplier or library brings in weaknesses"],
+    ["INSIDER", "H7", "misuse by staff is a data breach"], ["EXFIL", "H7", "copied data is a reportable breach"],
+    ["RANS", "H5", "ransomware takes the tool offline"], ["DDOS", "H5", "a flood of traffic takes the tool offline"],
+    ["H5", "H2", "while the tool is down, red flags it would catch may be missed"], ["H6", "H1", "falling accuracy means more wrong answers"],
+    ["H3", "H1", "unfair performance means wrong answers for some groups"], ["H4", "H1", "over-trust lets wrong answers through unchecked"],
+    ["H1", "H9", "a wrong answer can lead a patient to delay care"], ["H11", "VULN", "unsupported software stops getting security fixes"],
+    ["H11", "H6", "an old model is not updated as patients and practice change"], ["H13", "H2", "a failed sensor can hide a deterioration"],
+    ["H13", "H5", "a tampered device can take the service down"], ["H14", "H12", "data that cannot be erased breaks data protection law"],
+    ["H7", "H12", "a breach brings regulator action and loss of trust"],
+    ["LLM01", "LLM02", "a hidden instruction can make the AI reveal private data"], ["LLM01", "H10", "a hidden instruction can make an agent act unsafely"],
+    ["LLM01", "LLM06", "injected instructions exploit any extra powers the AI has"], ["LLM02", "H7", "leaked data is a breach"],
+    ["LLM06", "H10", "too much power lets the agent take harmful actions"], ["LLM04", "H1", "poisoned data teaches the AI wrong answers"],
+    ["LLM09", "H1", "made-up but confident answers mislead users"], ["LLM03", "VULN", "an unsafe model or library brings in weaknesses"],
+    ["ML-DR", "H6", "shifts in the data reduce accuracy"], ["AUTO", "H4", "people stop checking the AI's answers"],
+    ["ML-EV", "H1", "tricked inputs produce wrong answers"],
+  ];
+
+  // "What if?" scenarios for stress testing: each makes some risks more likely; a buffer safeguard softens the blow by one step.
+  const SCENARIOS = [
+    { id: "cloud", name: "Hosting or cloud provider goes down for a day", bump: { H5: 2, H2: 1, DDOS: 1 }, buffer: ["fallback", "backups"] },
+    { id: "ransom", name: "Ransomware hits the hospital network", bump: { RANS: 2, H5: 2, H7: 1, EXFIL: 1 }, buffer: ["backups", "incidentPlan"] },
+    { id: "drift", name: "Patients change (new hospital, new population or new test kit)", bump: { H6: 2, H1: 1, H3: 1, "ML-DR": 2 }, buffer: ["monitor", "valExternal"] },
+    { id: "law", name: "A new law or rule comes in (for example EU AI Act high-risk duties)", bump: { H12: 2, H14: 1 }, buffer: ["owner", "regClass"] },
+    { id: "staff", name: "The main developer or safety officer leaves", bump: { H11: 2, H5: 1, H12: 1, H6: 1 }, buffer: ["modelCard", "versioning"] },
+    { id: "surge", name: "Demand doubles (winter pressures or a pandemic)", bump: { H4: 1, H5: 1, DDOS: 1, LLM10: 1 }, buffer: ["rateLimit", "fallback"] },
+  ];
+
+  // Key risk indicators: an early-warning sign to watch, the person who watches it, and how often it is reviewed.
+  const KRI = {
+    H1: ["Share of AI answers changed by clinicians, from the audit of signed-off cases", "above 10% in a month", "Clinical safety officer"],
+    H2: ["Red-flag cases the AI did not flag, from incident reports and case review", "any one case", "Clinical safety officer"],
+    H3: ["Gap in sensitivity between patient groups at each re-test", "10 points or more", "Clinical lead"],
+    H4: ["Share of AI answers accepted with no change or comment", "above 95% (a sign nobody is checking)", "Clinical lead"],
+    H5: ["Hours the tool was unavailable", "more than 4 hours in a month", "IT service owner"],
+    H6: ["Accuracy on the latest month of cases compared with launch", "a drop of 5 points or more", "Data science lead"],
+    H7: ["Data protection incidents and near-misses logged", "any one incident", "Data protection officer"],
+    H8: ["Medicine or dose suggestions overridden by pharmacists", "any unsafe suggestion", "Clinical safety officer"],
+    H9: ["Patient complaints or delays linked to the tool's advice", "any one case", "Patient safety lead"],
+    H10: ["Agent actions stopped by a human or a safety rule", "any action that should not have been attempted", "Clinical safety officer"],
+    H11: ["Components past end of support, from the software bill of materials", "any one component", "Technical lead"],
+    H12: ["New laws, standards or guidance not yet reviewed", "any older than 3 months", "Governance lead"],
+    H13: ["Device faults, offline sensors or unexpected readings", "any device offline for over 1 hour", "Medical devices lead"],
+    H14: ["Requests to correct or erase data that could not be met", "any one request", "Data protection officer"],
+    cyber: ["Security alerts and failed log-ins from the monitoring tools", "more than 5 failed log-ins an hour for one account", "IT security lead"],
+    ai: ["Blocked or suspicious prompts and outputs in the AI logs", "any successful bypass", "AI safety lead"],
+    code: ["Findings from automatic code and package checks on each release", "any high finding", "Technical lead"],
+  };
+
   const REGULATIONS = {
     UK: { name: "United Kingdom", items: [
       { law: "UK GDPR and Data Protection Act 2018", duty: "Lawful basis for processing health data, a DPIA for high-risk processing, and breach reports to the ICO within 72 hours when required.", controls: ["dpia", "minimise", "incidentPlan"], when: (p) => p.data !== "none", url: "https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/" },
@@ -253,7 +319,7 @@
       controls: ["https", "consent", "auth", "patching"] },
   };
 
-  const api = { DIMENSIONS, CONTROLS, APPLIES, PHASES, ETHICS_PRINCIPLES, PRIVACY_PRINCIPLES, AI_THREATS, CYBER_THREATS, HAZARDS, REGULATIONS, PROFILES };
+  const api = { CONTROL_TYPE, controlType, CASCADES, SCENARIOS, KRI, DIMENSIONS, CONTROLS, APPLIES, PHASES, ETHICS_PRINCIPLES, PRIVACY_PRINCIPLES, AI_THREATS, CYBER_THREATS, HAZARDS, REGULATIONS, PROFILES };
   global.TSKnowledge = api;
   if (typeof module !== "undefined") module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

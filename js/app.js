@@ -39,19 +39,89 @@
         sel("pf_deploy", "Where it runs", [["browser", "Only in the user's browser"], ["server", "On a web server or cloud"], ["ehr", "Inside the hospital record system"]], pr.deploy)),
       h("div", { class: "grid2" },
         h("div", {}, h("b", {}, "Kind of AI"), box("pf_m_rules", "Rules (if-then logic)", pr.models.includes("rules")), box("pf_m_ml", "Machine-learning model", pr.models.includes("ml")), box("pf_m_llm", "Large language model (chat AI)", pr.models.includes("llm"))),
-        h("div", {}, h("b", {}, "Extra abilities"), box("pf_agentic", "Can take actions by itself (send, write, order)", pr.agentic), box("pf_rag", "Searches a document store to answer (retrieval)", pr.rag))),
+        h("div", {}, h("b", {}, "Extra abilities"), box("pf_agentic", "Can take actions by itself (send, write, order)", pr.agentic), box("pf_rag", "Searches a document store to answer (retrieval)", pr.rag),
+          box("pf_iot", "Connects to medical devices or sensors (IoT)", pr.iot), box("pf_blockchain", "Stores records on a blockchain", pr.blockchain))),
       h("h3", {}, "Safeguards already in place (tick all that apply)"),
       h("div", { class: "grid2" }, ...Object.entries(groups).map(([g, cs]) => h("div", {}, h("b", {}, g), ...cs.map((c) => box("pc_" + c.id, c.text, pr.controls.includes(c.id)))))),
       h("h3", {}, "Regulations to check"),
       h("div", { class: "grid2" }, ...JUR.map(([k, t]) => box("pj_" + k, t, state.jur.includes(k)))),
       h("div", { class: "row" }, h("button", { class: "btn3d", type: "button", onclick: () => { readProfile(); runAll(); } }, "Run all the agents")),
       h("div", { id: "pfOut" }));
-    p.append(card);
+    p.append(card, codeCard());
+  }
+
+  /* ---------- Code check (optional, inside tile 1) ---------- */
+  const SKIP_DIR = /(^|\/)(\.git|node_modules|venv|\.venv|env|__pycache__|dist|build|\.ipynb_checkpoints|site-packages)\//;
+  const TEXT_EXT = /\.(py|js|ts|jsx|tsx|r|java|cs|go|rb|php|ipynb|sh|ya?ml|toml|cfg|ini|json|txt|md|rst|csv|tsv|xml|cff|lock|html)$|(^|\/)(\.env[^/]*|license[^/]*|licence[^/]*|dockerfile|readme[^/]*)$/i;
+  // A small made-up project with typical mistakes, for demonstration. The fake key is assembled at run time.
+  const DEMO_FILES = () => [
+    { path: "app.py", text: 'import pickle, requests, yaml\nAPI_KEY = "' + "sk-" + "demo1234567890abcdefghijklmnop" + '"\nmodel = pickle.load(open("model.pkl", "rb"))\ncfg = yaml.load(open("config.yml"))\nr = requests.get("http://lab.example-hospital.org/results", verify=False)\napp.run(debug=True)\n' },
+    { path: "requirements.txt", text: "flask==2.0.1\nrequests==2.25.0\nscikit-learn\npandas>=1.3\n" },
+    { path: "data/patients.csv", text: "name,nhs_number,email\nAnn Example,943 476 5919,ann.example@example.com\n" },
+  ];
+  function codeCard() {
+    return h("div", { class: "card" }, h("h2", {}, "Optional: check the project's code"),
+      h("p", { class: "hint" }, "Add evidence from the code itself. Choose the project's files or folder, or paste a public GitHub link. Trust-Sentinel looks for outdated or unsafe packages, passwords or keys typed into the code, personal data in data files, risky code, and signs of good practice such as tests, a licence, a model card and automatic security checks. Your files are read inside your own browser and are never uploaded anywhere. The code shows only part of the picture: clinical validation, governance and training still need the ticks above."),
+      h("div", { class: "row" },
+        h("label", { class: "btn3d light", style: "cursor:pointer" }, "Choose files", h("input", { type: "file", multiple: true, style: "display:none", onchange: (e) => readLocal(e.target.files) })),
+        h("label", { class: "btn3d light", style: "cursor:pointer" }, "Choose a folder", h("input", { type: "file", webkitdirectory: true, multiple: true, style: "display:none", onchange: (e) => readLocal(e.target.files) })),
+        h("button", { class: "btn3d small alt", type: "button", onclick: () => showCode(A.codeScan(DEMO_FILES()), "a made-up risky project") }, "Try a made-up risky project")),
+      h("div", { class: "row" },
+        h("input", { id: "ghUrl", type: "url", placeholder: "https://github.com/owner/project", style: "flex:1;min-width:220px" }),
+        h("button", { class: "btn3d small", type: "button", onclick: readGitHub }, "Check GitHub project")),
+      h("div", { id: "codeOut" }));
+  }
+  async function readLocal(list) {
+    const files = Array.from(list || []).map((f) => ({ f, path: f.webkitRelativePath || f.name }))
+      .filter((x) => !SKIP_DIR.test(x.path) && TEXT_EXT.test(x.path) && x.f.size < 500000).slice(0, 400);
+    $("#codeOut").innerHTML = `<p class="hint">Reading ${files.length} files in your browser...</p>`;
+    // For a chosen folder, drop the top folder's own name so paths read like "tests/test_x.py".
+    const read = await Promise.all(files.map(async (x) => ({ path: x.f.webkitRelativePath ? x.path.split("/").slice(1).join("/") : x.path, text: await x.f.text() })));
+    showCode(A.codeScan(read), `${read.length} files from your computer`);
+  }
+  async function readGitHub() {
+    const m = ($("#ghUrl").value || "").trim().match(/github\.com\/([^/\s]+)\/([^/\s#?]+)/i);
+    const out = $("#codeOut");
+    if (!m) { out.innerHTML = `<div class="result amber">Paste a link like https://github.com/owner/project</div>`; return; }
+    const [o, r] = [m[1], m[2].replace(/\.git$/, "")];
+    out.innerHTML = `<p class="hint">Fetching the file list of ${esc(o)}/${esc(r)} from GitHub...</p>`;
+    try {
+      const repo = await (await fetch(`https://api.github.com/repos/${o}/${r}`)).json();
+      if (!repo.default_branch) throw new Error(repo.message || "not found");
+      const tree = await (await fetch(`https://api.github.com/repos/${o}/${r}/git/trees/${repo.default_branch}?recursive=1`)).json();
+      const items = (tree.tree || []).filter((t) => t.type === "blob" && !SKIP_DIR.test(t.path) && TEXT_EXT.test(t.path) && (t.size || 0) < 300000);
+      // Keep the files that matter most first (settings, packages, code), up to 120 files.
+      const rank = (p) => (/requirements|package\.json|lock|\.env|license|readme|model.?card|citation|zenodo|workflows|dependabot/i.test(p) ? 0 : /\.(py|js|ts|ipynb)$/i.test(p) ? 1 : 2);
+      items.sort((a, b) => rank(a.path) - rank(b.path));
+      const pick = items.slice(0, 120);
+      out.innerHTML = `<p class="hint">Reading ${pick.length} of ${items.length} files...</p>`;
+      const files = await Promise.all(pick.map(async (t) => ({ path: t.path, text: await (await fetch(`https://raw.githubusercontent.com/${o}/${r}/${repo.default_branch}/${t.path.split("/").map(encodeURIComponent).join("/")}`)).text() })));
+      // Include folder names even for files not downloaded, so tests and workflows are still recognised.
+      items.slice(120).forEach((t) => files.push({ path: t.path, text: "" }));
+      showCode(A.codeScan(files), `GitHub project ${o}/${r} (${pick.length} files read${items.length > 120 ? `, ${items.length - 120} more listed only` : ""})`);
+    } catch (e) {
+      out.innerHTML = `<div class="result amber">Could not read that project (${esc(e.message)}). It may be private, or GitHub's limit of 60 look-ups an hour may have been reached. You can download it as a zip, unzip it, and use "Choose a folder" instead.</div>`;
+    }
+  }
+  function showCode(c, label) {
+    state.code = c; state.codeLabel = label;
+    const lv = { high: ["red", "High"], medium: ["amber", "Medium"], low: ["amber", "Low"], good: ["green", "Good"] };
+    const tbl = `<table class="data"><tr><th>Level</th><th>Area</th><th>Finding</th><th>File</th></tr>${c.findings.map((f) => `<tr><td>${pill(lv[f.level][0], lv[f.level][1])}</td><td>${esc(f.area)}</td><td>${esc(f.text)}</td><td>${esc(f.where)}</td></tr>`).join("")}</table>`;
+    const sug = c.suggest.filter((id) => !state.profile.controls.includes(id));
+    const out = $("#codeOut"); out.innerHTML = "";
+    out.append(h("div", { class: "result " + c.colour, html: `<p>Checked ${esc(label)}: <b>${c.summary.high}</b> high, <b>${c.summary.medium}</b> medium and <b>${c.summary.low}</b> low findings; <b>${c.summary.good}</b> signs of good practice.${c.risks.length ? ` ${c.risks.length} risk(s) have been added to the risk register (tile 7).` : ""}</p>${tbl}<p class="hint">The package check uses a short built-in list of well-known flaws. For a complete check run <code>pip-audit</code> (Python) or <code>npm audit</code> (JavaScript).</p>` }));
+    if (sug.length) out.append(h("div", { class: "result green" }, h("p", { html: `<b>The code suggests these safeguards are in place.</b> Please confirm before ticking them:` }),
+      h("ul", { html: sug.map((id) => `<li>${esc(K.CONTROLS.find((x) => x.id === id).text)}</li>`).join("") }),
+      h("button", { class: "btn3d small", type: "button", onclick: () => { readProfile(); sug.forEach((id) => { const b = $("#pc_" + id); if (b) b.checked = true; }); readProfile(); runAll(); showCode(c, label); Core.trace("Act", `Ticked ${sug.length} safeguard(s) confirmed from the code check.`, "check"); } }, "Tick these safeguards")));
+    out.append(h("div", { class: "row" }, h("button", { class: "btn3d small light", type: "button", onclick: () => { state.code = null; $("#codeOut").innerHTML = `<p class="hint">Code check cleared; its risks were removed from the register.</p>`; runAll(); } }, "Clear the code check")));
+    readProfile(); runAll();
+    Core.trace("Check", `Code check of ${label}: ${c.summary.high} high, ${c.summary.medium} medium findings.`, c.summary.high ? "alert" : "check");
+    Core.addReport("Code check", `<p>${esc(label)}</p>` + tbl);
   }
   function loadExample() {
     const k = $("#pf_example").value;
     state.name = k === "custom" ? "My own AI system" : k;
-    state.profile = k === "custom" ? { purpose: "triage", users: "clinicians", models: ["ml"], data: "pseudonymised", deploy: "server", agentic: false, rag: false, controls: [] } : JSON.parse(JSON.stringify(K.PROFILES[k]));
+    state.code = null; state.profile = k === "custom" ? { purpose: "triage", users: "clinicians", models: ["ml"], data: "pseudonymised", deploy: "server", agentic: false, rag: false, iot: false, blockchain: false, controls: [] } : JSON.parse(JSON.stringify(K.PROFILES[k]));
     Core.open("profile");
     Core.trace("Perceive", `Loaded the profile of ${state.name}.`);
   }
@@ -60,14 +130,14 @@
     const ch = (id) => $("#" + id) && $("#" + id).checked;
     state.profile = {
       purpose: $("#pf_purpose").value, users: $("#pf_users").value, data: $("#pf_data").value, deploy: $("#pf_deploy").value,
-      models: ["rules", "ml", "llm"].filter((m) => ch("pf_m_" + m)), agentic: ch("pf_agentic"), rag: ch("pf_rag"),
+      models: ["rules", "ml", "llm"].filter((m) => ch("pf_m_" + m)), agentic: ch("pf_agentic"), rag: ch("pf_rag"), iot: ch("pf_iot"), blockchain: ch("pf_blockchain"),
       controls: K.CONTROLS.filter((c) => ch("pc_" + c.id)).map((c) => c.id),
     };
     state.jur = JUR.map(([k]) => k).filter((k) => ch("pj_" + k));
     if (!state.jur.length) state.jur = ["UK"];
   }
   function runAll() {
-    const o = A.orchestrate(state.profile, state.jur);
+    const o = A.orchestrate(state.profile, state.jur, { scenario: state.scenario, codeRisks: state.code ? state.code.risks : [] });
     state.result = o;
     Core.trace("Plan", `Orchestrator sent the profile of ${state.name} to the trust, ethics, privacy, AI security, cyber and risk agents, plus compliance for ${state.jur.join(", ")} and the V-model view.`);
     Core.trace("Act", `Trust ${o.trust.overall}/100 (${o.trust.level}); ${o.sec.high} high AI-security threats; ${o.risk.unacceptable} risks to reduce before use.`, o.risk.unacceptable ? "alert" : "check");
@@ -296,21 +366,48 @@
   }
   function renderRisk(p) {
     const r = ensure().risk;
-    const rows = r.rows.map((x) => `<tr><td>${esc(x.id)}</td><td><b>${esc(x.hazard)}</b><br><span class="hint">${esc(x.source)}</span></td><td>${x.sev}</td><td>${x.likelyBefore} &rarr; ${x.likely}</td><td>${pill(x.colour, x.level + " " + x.score)}</td><td>${esc(x.treatment)}</td><td>${esc(x.actions.join("; ") || "-")}</td></tr>`).join("");
+    const rows = r.rows.map((x) => `<tr><td>${esc(x.id)}</td><td><b>${esc(x.hazard)}</b><br><span class="hint">${esc(x.source)}</span></td><td>${x.sev}</td><td>${x.likelyBefore} &rarr; ${x.likely}${x.stressed ? ` <span class="pill amber">what-if +${x.likely - x.likelyNormal}</span>` : ""}</td><td>${pill(x.colour, x.level + " " + x.score)}</td><td>${esc(x.treatment)}</td><td>${x.leadsTo.length ? x.leadsTo.map((l) => `&rarr; ${esc(l.id)} <span class="hint">${esc(l.why)}</span>`).join("<br>") + (x.knock > x.leadsTo.length ? `<br><b>${x.knock}</b> risks in total` : "") : "-"}</td><td>${esc(x.actions.join("; ") || "-")}</td><td>${esc(x.kri.sign)}<br><span class="hint">Act if: ${esc(x.kri.trigger)}</span></td><td>${esc(x.kri.owner)}<br><span class="hint">${x.kri.review}, next by ${x.kri.reviewBy}</span></td></tr>`).join("");
     const card = h("div", { class: "card" }, h("h2", {}, "Risk management agent"), sysLine(),
-      h("p", { class: "hint" }, "Builds a risk register in the style of the NHS clinical safety standard DCB0129: clinical hazards for this kind of system, plus the high risks passed on by the AI security and cyber agents. Each risk is scored impact (1-5) x likelihood (1-5); the safeguards in place lower the likelihood. Scores of 10 or more must be reduced before clinical use."),
-      h("div", { class: "grid2", html: `<div><h3>Heat map (number of risks)</h3>${heatmap(r.grid)}</div><div class="result ${r.unacceptable ? "red" : "green"}"><p><b>${r.rows.length}</b> risks logged; <b>${r.unacceptable}</b> to reduce before use.</p><p class="hint">Green 1-4 accept and monitor; amber 5-9 reduce where practicable; red 10+ reduce before use.</p></div>` }),
-      h("div", { html: `<table class="data"><tr><th>ID</th><th>Hazard</th><th>Impact</th><th>Likelihood before &rarr; now</th><th>Risk</th><th>Treatment</th><th>Actions</th></tr>${rows}</table>` }),
+      h("p", { class: "hint" }, "Builds a risk register in the style of the NHS clinical safety standard DCB0129: clinical hazards for this kind of system, the high risks passed on by the AI security and cyber agents, and any risks found by the optional code check. Each risk is scored impact (1-5) x likelihood (1-5); the safeguards in place lower the likelihood. Scores of 10 or more must be reduced before clinical use. Following recent work on risk management for new technology (Makhanya, 2024), it also shows knock-on risks, 'what if?' scenarios, the mix of safeguards, and an early-warning sign, owner and review date for every risk, so the register stays a live tool."),
+      h("div", { class: "grid2", html: `<div><h3>Heat map (number of risks)</h3>${heatmap(r.grid)}</div><div class="result ${r.unacceptable ? "red" : "green"}"><p><b>${r.rows.length}</b> risks logged; <b>${r.unacceptable}</b> to reduce before use.${r.scenario ? `<br>Showing the what-if scenario: <b>${esc(r.scenario.name)}</b>.` : ""}</p><p class="hint">Green 1-4 accept and monitor; amber 5-9 reduce where practicable; red 10+ reduce before use.</p></div>` }));
+    // What-if scenarios (stress testing)
+    const sc = h("div", { class: "card" }, h("h2", {}, "What if? Stress-test the register"),
+      h("p", { class: "hint" }, "Some risks cannot be predicted, so try plausible bad days. Each scenario makes the risks it touches more likely; if a 'buffer' safeguard is in place (for example tested backups for ransomware) the effect is softened. Watch which risks turn red."),
+      h("div", { class: "row" }, h("button", { class: "btn3d small " + (state.scenario ? "light" : ""), type: "button", onclick: () => setScenario(null) }, "Normal day"),
+        ...K.SCENARIOS.map((x) => h("button", { class: "btn3d small " + (state.scenario === x.id ? "" : "light"), type: "button", onclick: () => setScenario(x.id) }, x.name))));
+    if (r.scenario) {
+      const hit = r.rows.filter((x) => x.stressed);
+      const buf = r.scenario.buffer.map((id) => K.CONTROLS.find((c) => c.id === id).text);
+      const has = r.scenario.buffer.some((id) => state.profile.controls.includes(id));
+      sc.append(h("div", { class: "result " + (hit.some((x) => x.score >= 10) ? "red" : "amber"), html: `<p><b>${esc(r.scenario.name)}</b>: ${hit.length} risk(s) become more likely${hit.length ? ": " + hit.map((x) => `${esc(x.id)} (now ${x.score})`).join(", ") : ""}.</p><p>${has ? "A buffer safeguard is in place, which softens the impact." : "No buffer safeguard is in place. Adding one of these would soften the impact:"} ${esc(buf.join("; "))}.</p>` }));
+    }
+    // Knock-on (domino) chains
+    const name = Object.fromEntries(r.rows.map((x) => [x.id, x.hazard]));
+    const dom = h("div", { class: "card" }, h("h2", {}, "Knock-on risks (dominoes)"),
+      h("p", { class: "hint" }, "Connected systems mean one problem can set off others. These are the longest chains among this system's risks. Fixing the first domino protects everything after it, so risks that set off many others are listed first when scores are equal."),
+      h("div", { html: r.chains.length ? r.chains.map((c) => `<p>${c.map((id, i) => `<span class="pill ${i ? "amber" : "red"}" title="${esc(name[id] || "")}">${esc(id)}</span> ${esc(name[id] || "")}`).join(" &rarr; ")}</p>`).join("") : `<p>No chains of three or more linked risks for this system.</p>` }));
+    // Control mix
+    const m = r.controlMix;
+    const mix = h("div", { class: "card" }, h("h2", {}, "Mix of safeguards: prevent, detect, correct"),
+      h("p", { class: "hint" }, "Good risk management needs all three kinds of safeguard: ones that PREVENT a problem, ones that DETECT it quickly, and ones that CORRECT it and recover. Systems often have plenty of the first kind and too few of the other two."),
+      chartBox(C.bars("Safeguards in place by kind", ["Prevent", "Detect", "Correct"], { Safeguards: [m.counts.prevent, m.counts.detect, m.counts.correct] }, "safeguards")),
+      h("div", { class: "result " + m.colour, html: m.findings.length ? `<ul>${m.findings.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>` : `<p>A healthy mix of all three kinds.</p>` }));
+    const reg = h("div", { class: "card" }, h("h2", {}, "Risk register"),
+      h("div", { html: `<table class="data"><tr><th>ID</th><th>Hazard</th><th>Impact</th><th>Likelihood before &rarr; now</th><th>Risk</th><th>Treatment</th><th>Leads to</th><th>Actions</th><th>Early-warning sign</th><th>Owner and review</th></tr>${rows}</table>` }),
       h("div", { class: "row" }, h("button", { class: "btn3d alt", type: "button", onclick: () => downloadRisk(r) }, "Download register (CSV for Excel)")));
-    p.append(card);
+    p.append(card, sc, dom, mix, reg);
     wireGo(p);
-    Core.trace("Act", `Risk agent: ${r.rows.length} risks, ${r.unacceptable} need reducing before use.`, r.unacceptable ? "alert" : "check");
-    Core.addReport("Risk register", heatmap(r.grid) + `<table class="data"><tr><th>Hazard</th><th>Risk</th><th>Actions</th></tr>${r.rows.map((x) => `<tr><td>${esc(x.hazard)}</td><td>${x.level} (${x.score})</td><td>${esc(x.actions.join("; "))}</td></tr>`).join("")}</table>`);
+    Core.trace("Act", `Risk agent: ${r.rows.length} risks, ${r.unacceptable} need reducing before use${r.scenario ? ` (what-if: ${r.scenario.name})` : ""}.`, r.unacceptable ? "alert" : "check");
+    Core.addReport("Risk register", heatmap(r.grid) + `<table class="data"><tr><th>Hazard</th><th>Risk</th><th>Leads to</th><th>Actions</th><th>Owner</th></tr>${r.rows.map((x) => `<tr><td>${esc(x.hazard)}</td><td>${x.level} (${x.score})</td><td>${esc(x.leadsTo.map((l) => l.id).join(", ") || "-")}</td><td>${esc(x.actions.join("; "))}</td><td>${esc(x.kri.owner)}</td></tr>`).join("")}</table>`);
+  }
+  function setScenario(id) {
+    state.scenario = id; runAll(); Core.open("risk");
+    Core.trace("Check", id ? `What-if scenario applied: ${K.SCENARIOS.find((x) => x.id === id).name}.` : "Back to a normal day.", "check");
   }
   function downloadRisk(r) {
     const q = (s) => `"${String(s).replace(/"/g, '""')}"`;
-    const csv = ["ID,Hazard,Source,Impact,Likelihood before,Likelihood now,Score,Level,Treatment,Safeguards in place,Actions"]
-      .concat(r.rows.map((x) => [x.id, x.hazard, x.source, x.sev, x.likelyBefore, x.likely, x.score, x.level, x.treatment, x.controlsIn.join("; "), x.actions.join("; ")].map(q).join(","))).join("\n");
+    const csv = ["ID,Hazard,Source,Impact,Likelihood before,Likelihood now,Score,Level,Treatment,Leads to,Safeguards in place,Actions,Early-warning sign,Act if,Owner,Review,Next review by,Scenario"]
+      .concat(r.rows.map((x) => [x.id, x.hazard, x.source, x.sev, x.likelyBefore, x.likely, x.score, x.level, x.treatment, x.leadsTo.map((l) => l.id).join("; "), x.controlsIn.join("; "), x.actions.join("; "), x.kri.sign, x.kri.trigger, x.kri.owner, x.kri.review, x.kri.reviewBy, r.scenario ? r.scenario.name : "Normal day"].map(q).join(","))).join("\n");
     const a = h("a", { href: URL.createObjectURL(new Blob([csv], { type: "text/csv" })), download: "risk_register.csv" });
     document.body.append(a); a.click(); a.remove();
     Core.trace("Act", "Risk register downloaded as CSV.", "check");
@@ -368,6 +465,8 @@
   function renderSources(p) {
     const src = [
       ["OWASP Top 10 for Large Language Model Applications (2025)", "https://genai.owasp.org/llm-top-10/", "AI security threats LLM01-LLM10"],
+      ["Makhanya, M.T.B. (2024) The implications for risk management in the era of technological advancements. In: The Future of Risk Management. IntechOpen", "https://doi.org/10.5772/intechopen.1003899", "Knock-on risks, scenario planning and stress testing, preventive/detective/corrective controls, continuous monitoring, technology obsolescence"],
+      ["pip-audit (Python) and npm audit (JavaScript)", "https://pypi.org/project/pip-audit/", "Full checks of packages against known security flaws, to complement the built-in code check"],
       ["MITRE ATLAS", "https://atlas.mitre.org/", "Knowledge base of real attacks on machine-learning systems"],
       ["NIST AI Risk Management Framework", "https://www.nist.gov/itl/ai-risk-management-framework", "Govern, Map, Measure, Manage"],
       ["NCSC Cyber Essentials", "https://www.ncsc.gov.uk/cyberessentials/overview", "Five basic cyber controls"],

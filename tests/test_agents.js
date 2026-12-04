@@ -82,4 +82,35 @@ assert.strictEqual(o.vm.phases.length, 6);
 assert.deepStrictEqual(Object.keys(o.vm.grid).sort(), ["C", "E", "G", "P", "R", "S", "V"]);
 assert.ok(o.vm.phases.some((p) => p.id === o.vm.weakest.id));
 
+// Risk management extras: knock-on chains, scenarios, control mix and early-warning signs
+const rk = A.riskAgent(bare);
+assert.ok(rk.rows.every((r) => r.kri && r.kri.owner && /^\d{4}-\d{2}-\d{2}$/.test(r.kri.reviewBy)));
+assert.ok(rk.rows.some((r) => r.id === "H11") && rk.rows.some((r) => r.id === "H12"));
+const ransom = A.riskAgent(bare, null, null, "ransom");
+const rBefore = rk.rows.find((r) => r.id === "H5"), rAfter = ransom.rows.find((r) => r.id === "H5");
+assert.ok(rAfter.likely > rBefore.likely && rAfter.stressed);
+// A buffer safeguard (tested backups) softens the scenario by one step
+const buffered = A.riskAgent(Object.assign({}, bare, { controls: ["backups"] }), null, null, "ransom").rows.find((r) => r.id === "H5");
+const plainB = A.riskAgent(Object.assign({}, bare, { controls: ["backups"] })).rows.find((r) => r.id === "H5");
+assert.ok(buffered.likely - plainB.likely < rAfter.likely - rBefore.likely);
+assert.ok(rk.chains.length >= 1 && rk.chains.every((c) => c.length >= 3));
+assert.strictEqual(rk.controlMix.colour, "red");
+assert.strictEqual(A.riskAgent(Object.assign({}, bare, { iot: true })).rows.some((r) => r.id === "H13"), true);
+
+// Code check: catches secrets, unsafe packages, risky code and personal data; ignores its own explanations
+const fake = "sk-" + "test1234567890abcdefghijklmn";
+const badCode = A.codeScan([
+  { path: "app.py", text: 'KEY = "' + fake + '"\nimport requests\nrequests.get(u, verify=False)\n' },
+  { path: "requirements.txt", text: "requests==2.25.0\nflask\n" },
+  { path: "data/p.csv", text: "nhs\n9434765919\n" },
+]);
+const areas = badCode.findings.filter((f) => f.level === "high").map((f) => f.area);
+["Secrets", "Unsafe package", "Risky code", "Personal data"].forEach((a) => assert.ok(areas.includes(a), a));
+assert.ok(badCode.risks.length >= 4);
+assert.ok(A.riskAgent(bare, null, null, null, badCode.risks).rows.some((r) => r.source === "Code check"));
+const clean = A.codeScan([{ path: "README.md", text: "Intended use and limitations" }, { path: "tests/test_a.py", text: "def test(): pass" }, { path: "LICENSE", text: "MIT" },
+  { path: "x.py", text: 'msg = "Turns off checks (verify=False) when used"\n' }]);
+assert.strictEqual(clean.summary.high, 0);
+assert.ok(clean.suggest.includes("modelCard"));
+
 console.log("Trust-Sentinel: all agent tests passed");

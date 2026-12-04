@@ -20,7 +20,7 @@
   const CTRL = Object.fromEntries(K.CONTROLS.map((c) => [c.id, c]));
 
   function normalise(p) {
-    return Object.assign({ purpose: "triage", users: "both", models: ["ml"], data: "none", deploy: "server", agentic: false, rag: false, controls: [] }, p || {});
+    return Object.assign({ purpose: "triage", users: "both", models: ["ml"], data: "none", deploy: "server", agentic: false, rag: false, iot: false, blockchain: false, controls: [] }, p || {});
   }
   const has = (p, id) => p.controls.includes(id);
   const applies = (p, id) => (K.APPLIES[id] ? K.APPLIES[id](p) : true);
@@ -199,26 +199,216 @@
   }
 
   /* ---------------- 4. Risk management ---------------- */
-  function riskAgent(profile, sec, cyber) {
+  /**
+   * Risk management agent. Builds a DCB0129-style register and, following Makhanya (2024), adds:
+   *  - knock-on (cascading) links between risks, so the risk that sets off the most others is fixed first;
+   *  - "what if?" scenarios for stress testing (scenarioId), which raise the likelihood of the risks they touch;
+   *  - the mix of preventive, detective and corrective safeguards;
+   *  - an early-warning sign (key risk indicator), owner and review date for every risk;
+   *  - extra rows from the optional code check (codeRisks).
+   */
+  function riskAgent(profile, sec, cyber, scenarioId, codeRisks) {
     const p = normalise(profile);
     sec = sec || aiSecurityAgent(p); cyber = cyber || cyberAgent(p);
     const rows = [];
     K.HAZARDS.filter((hz) => hz.when(p)).forEach((hz) => {
       const r = rate(p, hz.controls, hz.likely);
-      rows.push({ id: hz.id, source: "Clinical safety", hazard: hz.name, sev: hz.sev, likelyBefore: hz.likely, likely: r.likely,
-        controlsIn: hz.controls.filter((id) => has(p, id)).map((id) => CTRL[id].text), actions: r.missing.map((id) => CTRL[id].text) });
+      rows.push({ id: hz.id, kind: "hazard", source: "Clinical safety", hazard: hz.name, sev: hz.sev, likelyBefore: hz.likely, likely: r.likely,
+        controls: hz.controls, controlsIn: hz.controls.filter((id) => has(p, id)).map((id) => CTRL[id].text), actions: r.missing.map((id) => CTRL[id].text) });
     });
-    sec.threats.filter((t) => t.score >= 10).forEach((t) => rows.push({ id: t.id, source: "AI security agent", hazard: t.name, sev: t.sev, likelyBefore: 4, likely: t.likely,
-      controlsIn: t.controls.filter((id) => has(p, id)).map((id) => CTRL[id].text), actions: t.missing }));
-    cyber.threats.filter((t) => t.score >= 10).forEach((t) => rows.push({ id: t.id, source: "Cyber agent", hazard: t.name, sev: t.sev, likelyBefore: t.likely, likely: t.likelyNow,
-      controlsIn: t.controls.filter((id) => has(p, id)).map((id) => CTRL[id].text), actions: t.missing }));
-    rows.forEach((r) => { r.score = r.sev * r.likely; Object.assign(r, riskBand(r.score)); r.treatment = r.score >= 10 ? "Reduce before use" : r.score >= 5 ? "Reduce where practicable" : "Accept and monitor"; });
-    rows.sort((a, b) => b.score - a.score);
+    sec.threats.filter((t) => t.score >= 10).forEach((t) => rows.push({ id: t.id, kind: "ai", source: "AI security agent", hazard: t.name, sev: t.sev, likelyBefore: 4, likely: t.likely,
+      controls: t.controls, controlsIn: t.controls.filter((id) => has(p, id)).map((id) => CTRL[id].text), actions: t.missing }));
+    cyber.threats.filter((t) => t.score >= 10).forEach((t) => rows.push({ id: t.id, kind: "cyber", source: "Cyber agent", hazard: t.name, sev: t.sev, likelyBefore: t.likely, likely: t.likelyNow,
+      controls: t.controls, controlsIn: t.controls.filter((id) => has(p, id)).map((id) => CTRL[id].text), actions: t.missing }));
+    (codeRisks || []).forEach((c, n) => rows.push({ id: "CODE" + (n + 1), kind: "code", source: "Code check", hazard: c.hazard, sev: c.sev, likelyBefore: c.likely, likely: c.likely,
+      controls: [], controlsIn: [], actions: [c.action] }));
+
+    // Stress test: raise likelihood for the chosen scenario; a buffer safeguard in place softens it by one step.
+    const scenario = (K.SCENARIOS || []).find((x) => x.id === scenarioId) || null;
+    if (scenario) {
+      const buffered = scenario.buffer.some((id) => has(p, id));
+      rows.forEach((r) => {
+        const b = scenario.bump[r.id];
+        if (b) { const up = Math.max(0, b - (buffered ? 1 : 0)); r.likelyNormal = r.likely; r.likely = Math.min(5, r.likely + up); r.stressed = up > 0; }
+      });
+    }
+
+    const today = new Date();
+    const addDays = (d) => { const x = new Date(today); x.setDate(x.getDate() + d); return x.toISOString().slice(0, 10); };
+    rows.forEach((r) => {
+      r.score = r.sev * r.likely; Object.assign(r, riskBand(r.score));
+      r.treatment = r.score >= 10 ? "Reduce before use" : r.score >= 5 ? "Reduce where practicable" : "Accept and monitor";
+      const k = K.KRI[r.id] || K.KRI[r.kind] || K.KRI.cyber;
+      r.kri = { sign: k[0], trigger: k[1], owner: k[2], review: r.score >= 10 ? "Monthly" : r.score >= 5 ? "Quarterly" : "Yearly",
+        reviewBy: addDays(r.score >= 10 ? 30 : r.score >= 5 ? 91 : 365) };
+    });
+
+    // Knock-on links among the risks present, and how many others each one can set off (directly or in a chain).
+    const present = new Set(rows.map((r) => r.id));
+    const links = (K.CASCADES || []).filter(([a, b]) => present.has(a) && present.has(b));
+    const out = {}; links.forEach(([a, b, why]) => (out[a] = out[a] || []).push({ id: b, why }));
+    const reach = (id, seen = new Set()) => { (out[id] || []).forEach((x) => { if (!seen.has(x.id) && x.id !== id) { seen.add(x.id); reach(x.id, seen); } }); return seen; };
+    const byId = Object.fromEntries(rows.map((r) => [r.id, r]));
+    rows.forEach((r) => {
+      r.leadsTo = (out[r.id] || []).map((x) => ({ id: x.id, hazard: byId[x.id].hazard, why: x.why }));
+      r.knock = reach(r.id).size;
+    });
+    // Longest chains, for the "domino" view.
+    const chains = [];
+    const walk = (path) => { const nxt = (out[path[path.length - 1]] || []).filter((x) => !path.includes(x.id)); if (!nxt.length) { if (path.length >= 3) chains.push(path); return; } nxt.forEach((x) => walk(path.concat(x.id))); };
+    rows.filter((r) => r.knock).forEach((r) => walk([r.id]));
+    chains.sort((a, b) => b.length - a.length);
+    const seenStart = new Set(), topChains = [];
+    chains.forEach((c) => { const key = c.join(">"); if (topChains.length < 4 && !seenStart.has(c[0]) && !topChains.some((t) => t.join(">").includes(key))) { seenStart.add(c[0]); topChains.push(c); } });
+
+    rows.sort((a, b) => b.score - a.score || b.knock - a.knock);
     const grid = Array.from({ length: 5 }, () => Array(5).fill(0)); // grid[sev-1][likely-1]
     rows.forEach((r) => grid[r.sev - 1][r.likely - 1]++);
-    return { rows, grid, unacceptable: rows.filter((r) => r.score >= 10).length };
+
+    // Mix of preventive, detective and corrective safeguards in place.
+    const mix = { prevent: [], detect: [], correct: [] };
+    p.controls.filter((id) => CTRL[id]).forEach((id) => mix[K.controlType(id)].push(CTRL[id].text));
+    const total = mix.prevent.length + mix.detect.length + mix.correct.length;
+    const gaps = ["detect", "correct"].filter((t) => mix[t].length < 2);
+    const mixFindings = [];
+    if (!total) mixFindings.push("No safeguards ticked yet.");
+    if (mix.detect.length < 2) mixFindings.push("Few safeguards that DETECT problems (monitoring, audit log, feedback route, testing): problems may go unnoticed.");
+    if (mix.correct.length < 2) mixFindings.push("Few safeguards that CORRECT problems (manual fallback, rehearsed incident plan, backups): recovery would be slow.");
+    const controlMix = { counts: { prevent: mix.prevent.length, detect: mix.detect.length, correct: mix.correct.length }, lists: mix, findings: mixFindings,
+      colour: !total || gaps.length === 2 ? "red" : gaps.length ? "amber" : "green" };
+
+    return { rows, grid, unacceptable: rows.filter((r) => r.score >= 10).length, scenario, chains: topChains, links, controlMix };
   }
 
+
+
+  /* ---------------- Code check (optional evidence from the project's own files) ----------------
+   * Runs entirely in the user's browser: files are read, checked with simple rules and never sent anywhere.
+   * files = [{ path, text }]. Returns findings (good and bad), suggested safeguards and extra risks.
+   * The package list is a small built-in sample of well-known flaws, not a full database: the report
+   * always points to pip-audit / npm audit for a complete check.
+   */
+  const VULN_PKGS = {
+    python: [["requests", "2.31.0", "CVE-2023-32681: can leak proxy passwords"], ["urllib3", "1.26.18", "CVE-2023-45803: request body sent on redirect"],
+      ["pyyaml", "5.4", "CVE-2020-14343: unsafe loading can run code"], ["pillow", "10.0.1", "CVE-2023-4863: image file can run code (libwebp)"],
+      ["jinja2", "3.1.4", "CVE-2024-34064: cross-site scripting in attributes"], ["flask", "2.2.5", "CVE-2023-30861: session cookie may be cached and shared"],
+      ["cryptography", "42.0.0", "CVE-2023-50782: RSA decryption weakness"], ["torch", "2.6.0", "CVE-2025-32434: loading a model file can run code"],
+      ["scikit-learn", "1.5.0", "CVE-2024-5206: TfidfVectorizer may store sensitive words"]],
+    npm: [["lodash", "4.17.21", "CVE-2021-23337: command injection in template"], ["axios", "1.6.0", "CVE-2023-45857: leaks security token to other sites"],
+      ["minimist", "1.2.6", "CVE-2021-44906: prototype pollution"], ["jsonwebtoken", "9.0.0", "CVE-2022-23529: weak key handling"]],
+  };
+  const verLt = (a, b) => { const x = String(a).split(/[.\-+]/).map((n) => parseInt(n, 10) || 0), y = String(b).split(".").map((n) => parseInt(n, 10) || 0);
+    for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
+  const SECRET_RULES = [
+    [/AKIA[0-9A-Z]{16}/, "Amazon cloud access key"], [/-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/, "Private key"],
+    [/ghp_[A-Za-z0-9]{36}/, "GitHub access token"], [/\bsk-[A-Za-z0-9_\-]{20,}/, "AI service (API) secret key"], [/xox[baprs]-[A-Za-z0-9-]{10,}/, "Slack token"],
+    [/AIza[0-9A-Za-z_\-]{35}/, "Google API key"],
+    [/\b(?:password|passwd|pwd|secret|api_?key|access_?token|auth_?token)\b\s*[:=]\s*["'][^"'\s]{6,}["']/i, "Password or key typed into the code"],
+  ];
+  const RISKY_CODE = [
+    [/\beval\s*\(|\bexec\s*\(/, "high", "Uses eval/exec, which runs any text as code - dangerous if that text can come from a user or a file"],
+    [/verify\s*=\s*False/, "high", "Turns off HTTPS certificate checks (verify=False), so traffic can be intercepted"],
+    [/pickle\.loads?\s*\(|joblib\.load\s*\(/, "medium", "Loads saved models or data with pickle/joblib: a tampered file can run code. Load only files you created, or use a safer format"],
+    [/torch\.load\s*\((?![^)]*weights_only\s*=\s*True)/, "medium", "torch.load without weights_only=True can run code hidden in a model file"],
+    [/yaml\.load\s*\((?![^)]*SafeLoader)/, "medium", "yaml.load without SafeLoader can run code; use yaml.safe_load"],
+    [/shell\s*=\s*True/, "medium", "Runs system commands with shell=True, which allows command injection"],
+    [/debug\s*=\s*True|DEBUG\s*=\s*True/, "medium", "Debug mode left on: can show internal details or allow code to be run"],
+    [/http:\/\/(?!localhost|127\.0\.0\.1|0\.0\.0\.0|www\.w3\.org|schemas\.|json-schema)/, "low", "Uses plain http:// links, which are not encrypted"],
+  ];
+  const isData = (p) => /\.(csv|tsv|json|txt|xml|ipynb)$/i.test(p);
+  const isCode = (p) => /\.(py|js|ts|jsx|tsx|r|java|cs|go|rb|php|ipynb|sh|ya?ml|toml|cfg|ini|env)$/i.test(p) || /(^|\/)\.env/.test(p);
+
+  function codeScan(files) {
+    files = (files || []).filter((f) => f && typeof f.text === "string");
+    const paths = files.map((f) => f.path.replace(/\\/g, "/"));
+    const lower = paths.map((p) => p.toLowerCase());
+    const findings = []; // { level: good|high|medium|low, area, text, where }
+    const add = (level, area, text, where) => findings.push({ level, area, text, where: where || "" });
+    const anyPath = (re) => lower.some((p) => re.test(p));
+    const readme = files.filter((f) => /(^|\/)readme(\.md|\.txt|\.rst)?$/i.test(f.path)).map((f) => f.text).join("\n");
+
+    // 1. Housekeeping evidence
+    const hasTests = anyPath(/(^|\/)tests?\//) || anyPath(/(^|\/)test_[^/]+\.py$/) || anyPath(/_test\.py$|\.test\.[jt]sx?$|\.spec\.[jt]sx?$/);
+    hasTests ? add("good", "Testing", "Automatic tests found") : add("medium", "Testing", "No automatic tests found - changes could break the tool without anyone noticing");
+    anyPath(/(^|\/)licen[cs]e(\.|$)/) ? add("good", "Documentation", "Licence file found") : add("low", "Documentation", "No licence file - others cannot tell how they may reuse it");
+    readme ? add("good", "Documentation", "README found") : add("medium", "Documentation", "No README describing what the tool does and its limits");
+    const modelCard = anyPath(/model[_-]?card/) || /model card|intended use|limitations/i.test(readme);
+    modelCard ? add("good", "Documentation", "Model card or 'intended use / limitations' section found") : add("medium", "Documentation", "No model card (purpose, data, performance and limits of the AI)");
+    const versioning = anyPath(/(^|\/)citation\.cff$|(^|\/)\.zenodo\.json$|(^|\/)changelog/);
+    versioning ? add("good", "Release records", "Citation, Zenodo or changelog file found (release records)") : add("low", "Release records", "No changelog or citation file to record releases");
+    const ci = anyPath(/^\.github\/workflows\//) || anyPath(/(^|\/)\.gitlab-ci\.yml$/);
+    const depBot = anyPath(/^\.github\/dependabot\.ya?ml$/) || files.some((f) => /pip-audit|npm audit|safety check|bandit|codeql|snyk|trivy/i.test(f.text) && /workflows|\.ya?ml$/.test(f.path));
+    ci ? add("good", "Automation", "Automatic build or test pipeline found") : add("low", "Automation", "No automatic pipeline to run tests on every change");
+    depBot ? add("good", "Security updates", "Automatic dependency or security scanning found (e.g. Dependabot, pip-audit, CodeQL)") : add("medium", "Security updates", "No automatic check for unsafe packages - add Dependabot or pip-audit");
+    const lock = anyPath(/(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|poetry\.lock|pipfile\.lock|requirements\.lock|uv\.lock)$/);
+    const sbom = anyPath(/sbom|cyclonedx|bom\.(json|xml)$|spdx/);
+    sbom ? add("good", "Supply chain", "Software bill of materials (SBOM) found") : add("low", "Supply chain", "No software bill of materials (list of every component and version)");
+    const drift = files.some((f) => /\bdrift\b|evidently|alibi_detect|nannyml|population stability/i.test(f.text) && isCode(f.path));
+    if (drift) add("good", "Monitoring", "Code that monitors data or performance drift found");
+    const logging = files.some((f) => /import logging|logging\.getLogger|winston|pino|audit[_ ]?log/i.test(f.text) && isCode(f.path));
+    logging ? add("good", "Monitoring", "Logging found (needed for an audit trail)") : add("low", "Monitoring", "No logging found - hard to investigate problems later");
+
+    // 2. Packages: pinned versions and known flaws
+    const pkgs = [];
+    files.filter((f) => /(^|\/)requirements[^/]*\.txt$/i.test(f.path)).forEach((f) => f.text.split(/\r?\n/).forEach((ln) => {
+      const m = ln.replace(/#.*/, "").trim().match(/^([A-Za-z0-9_.\-\[\]]+)\s*(==|>=|~=|<=|>|<)?\s*([0-9][^\s;,]*)?/);
+      if (m && m[1] && !m[1].startsWith("-")) pkgs.push({ eco: "python", name: m[1].replace(/\[.*\]/, "").toLowerCase(), op: m[2] || "", ver: m[3] || "", where: f.path });
+    }));
+    files.filter((f) => /(^|\/)package\.json$/i.test(f.path)).forEach((f) => { try { const j = JSON.parse(f.text);
+      Object.entries(Object.assign({}, j.dependencies, j.devDependencies)).forEach(([n, v]) => pkgs.push({ eco: "npm", name: n.toLowerCase(), op: /^\d/.test(v) ? "==" : "range", ver: String(v).replace(/^[^\d]*/, ""), where: f.path })); } catch (e) { /* not valid JSON */ } });
+    const unpinned = pkgs.filter((x) => x.eco === "python" && x.op !== "==");
+    if (pkgs.length) add(unpinned.length ? "low" : "good", "Supply chain", unpinned.length ? `${unpinned.length} of ${pkgs.filter((x) => x.eco === "python").length} Python packages have no exact version (==), so a new, untested version could be installed: ${unpinned.slice(0, 6).map((x) => x.name).join(", ")}` : `All ${pkgs.length} packages have versions recorded`);
+    const vulnerable = [];
+    pkgs.forEach((x) => (VULN_PKGS[x.eco] || []).forEach(([n, fixed, why]) => { if (x.name === n && x.ver && verLt(x.ver, fixed)) vulnerable.push(`${x.name} ${x.ver} (fixed in ${fixed}) - ${why}`); }));
+    vulnerable.forEach((v) => add("high", "Unsafe package", v));
+
+    // 3. Secrets, risky code and personal data
+    const secrets = [], personal = [];
+    files.forEach((f) => {
+      const path = f.path;
+      if (/(^|\/)\.env(\.|$)/.test(path) && !/example|sample|template/i.test(path)) secrets.push({ what: "Environment file with settings and keys committed to the project", where: path });
+      if (isCode(path) || /\.(json|txt|md)$/i.test(path)) SECRET_RULES.forEach(([re, what]) => { const m = f.text.match(re); if (m && !/example|your[_-]?|xxx|changeme|placeholder|<|\$\{/i.test(m[0])) secrets.push({ what, where: path }); });
+      if (isCode(path) && !/\.(ya?ml|toml|cfg|ini)$/i.test(path)) {
+        // Ignore comments and quoted sentences (strings containing spaces), so explanations like this checker's own messages are not flagged.
+        const body = f.text.split(/\r?\n/).filter((ln) => !/^\s*(#|\/\/|\*|\/\*)/.test(ln)).join("\n")
+          .replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, (q) => (/[ \t]/.test(q) ? '""' : q));
+        RISKY_CODE.forEach(([re, level, why]) => { if (re.test(body)) add(level, "Risky code", why, path); });
+      }
+      if (isData(path)) {
+        const sample = f.text.slice(0, 200000);
+        const hits = scanText(sample).findings.filter((x) => x.kind === "Personal data");
+        if (hits.length) personal.push({ where: path, kinds: Array.from(new Set(hits.map((x) => x.why))).slice(0, 3) });
+      }
+    });
+    secrets.forEach((x) => add("high", "Secrets", `${x.what} - remove it, change the key and keep secrets outside the code`, x.where));
+    personal.forEach((x) => add("high", "Personal data", `Possible personal data in a project file: ${x.kinds.join("; ")}. Use synthetic or pseudonymised data instead`, x.where));
+    if (!secrets.length) add("good", "Secrets", "No passwords or keys found in the files checked");
+    if (!personal.length && files.some((f) => isData(f.path))) add("good", "Personal data", "No NHS numbers, emails, phone numbers or postcodes found in the data files checked");
+
+    // 4. Safeguards the evidence suggests (the user confirms them), and risks to add to the register
+    const suggest = [];
+    if (modelCard) suggest.push("modelCard");
+    if (versioning) suggest.push("versioning");
+    if (depBot) suggest.push("patching");
+    if (sbom || lock) suggest.push("supplier");
+    if (drift) suggest.push("monitor");
+    if (logging && /audit/i.test(files.map((f) => f.text).join(" ").slice(0, 2000000))) suggest.push("auditLog");
+    if (!personal.length && files.some((f) => /synthetic|made-up|simulated|fake/i.test(f.path + " " + f.text.slice(0, 3000)) && isData(f.path))) suggest.push("pseudo");
+    const risks = [];
+    if (secrets.length) risks.push({ hazard: `Passwords or keys found in the code (${secrets.length})`, sev: 4, likely: 4, action: "Remove secrets from the code, change every exposed key, use a secrets store" });
+    if (personal.length) risks.push({ hazard: `Possible personal data stored with the code (${personal.length} file${personal.length > 1 ? "s" : ""})`, sev: 4, likely: 3, action: "Delete real data from the project and its history; use synthetic data" });
+    if (vulnerable.length) risks.push({ hazard: `Packages with known security flaws (${vulnerable.length})`, sev: 4, likely: 3, action: "Upgrade the listed packages and add automatic dependency checks" });
+    const highCode = findings.filter((x) => x.area === "Risky code" && x.level === "high");
+    if (highCode.length) risks.push({ hazard: "Risky code patterns (eval or switched-off HTTPS checks)", sev: 4, likely: 3, action: "Replace eval/exec and turn HTTPS certificate checks back on" });
+    if (!hasTests) risks.push({ hazard: "No automatic tests, so changes may break the tool unnoticed", sev: 3, likely: 3, action: "Add automatic tests for the main calculations and safety rules" });
+
+    const count = (lv) => findings.filter((x) => x.level === lv).length;
+    const summary = { files: files.length, packages: pkgs.length, good: count("good"), high: count("high"), medium: count("medium"), low: count("low") };
+    const colour = summary.high ? "red" : summary.medium ? "amber" : "green";
+    const order = { high: 0, medium: 1, low: 2, good: 3 };
+    findings.sort((a, b) => order[a.level] - order[b.level]);
+    return { summary, colour, findings, suggest: Array.from(new Set(suggest)), risks, packages: pkgs };
+  }
 
   /* ---------------- Ethics by Design ---------------- */
   function principleStatus(p, list) {
@@ -347,10 +537,12 @@
   }
 
   /* ---------------- Orchestrator ---------------- */
-  function orchestrate(profile, jurisdictions) {
+  // opts: { scenario, codeRisks } - optional stress-test scenario and risks from the code check.
+  function orchestrate(profile, jurisdictions, opts) {
     const p = normalise(profile);
+    opts = opts || {};
     const trust = trustAgent(p), sec = aiSecurityAgent(p), cyber = cyberAgent(p);
-    const risk = riskAgent(p, sec, cyber), comp = complianceAgent(p, jurisdictions);
+    const risk = riskAgent(p, sec, cyber, opts.scenario, opts.codeRisks), comp = complianceAgent(p, jurisdictions);
     const ethics = ethicsAgent(p), privacy = privacyAgent(p), vm = vModel(p);
     // Each missing control earns points from every agent that needs it; the most-needed come first.
     const votes = {};
@@ -366,7 +558,7 @@
     return { trust, sec, cyber, risk, comp, ethics, privacy, vm, plan };
   }
 
-  const api = { normalise, trustAgent, aiSecurityAgent, scanText, nhsNumberValid, cyberAgent, analyseLog, riskAgent, ethicsAgent, fairness, privacyAgent, dpiaScreen, kAnonymity, generalise, suppress, vModel, complianceAgent, orchestrate, riskBand };
+  const api = { normalise, trustAgent, aiSecurityAgent, scanText, nhsNumberValid, cyberAgent, analyseLog, riskAgent, ethicsAgent, fairness, privacyAgent, dpiaScreen, kAnonymity, generalise, suppress, vModel, complianceAgent, orchestrate, riskBand, codeScan };
   global.TSAgents = api;
   if (typeof module !== "undefined") module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
