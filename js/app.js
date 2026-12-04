@@ -368,7 +368,7 @@
     const r = ensure().risk;
     const rows = r.rows.map((x) => `<tr><td>${esc(x.id)}</td><td><b>${esc(x.hazard)}</b><br><span class="hint">${esc(x.source)}</span></td><td>${x.sev}</td><td>${x.likelyBefore} &rarr; ${x.likely}${x.stressed ? ` <span class="pill amber">what-if +${x.likely - x.likelyNormal}</span>` : ""}</td><td>${pill(x.colour, x.level + " " + x.score)}</td><td>${esc(x.treatment)}</td><td>${x.leadsTo.length ? x.leadsTo.map((l) => `&rarr; ${esc(l.id)} <span class="hint">${esc(l.why)}</span>`).join("<br>") + (x.knock > x.leadsTo.length ? `<br><b>${x.knock}</b> risks in total` : "") : "-"}</td><td>${esc(x.actions.join("; ") || "-")}</td><td>${esc(x.kri.sign)}<br><span class="hint">Act if: ${esc(x.kri.trigger)}</span></td><td>${esc(x.kri.owner)}<br><span class="hint">${x.kri.review}, next by ${x.kri.reviewBy}</span></td></tr>`).join("");
     const card = h("div", { class: "card" }, h("h2", {}, "Risk management agent"), sysLine(),
-      h("p", { class: "hint" }, "Builds a risk register in the style of the NHS clinical safety standard DCB0129: clinical hazards for this kind of system, the high risks passed on by the AI security and cyber agents, and any risks found by the optional code check. Each risk is scored impact (1-5) x likelihood (1-5); the safeguards in place lower the likelihood. Scores of 10 or more must be reduced before clinical use. Following recent work on risk management for new technology (Makhanya, 2024), it also shows knock-on risks, 'what if?' scenarios, the mix of safeguards, and an early-warning sign, owner and review date for every risk, so the register stays a live tool."),
+      h("p", { class: "hint" }, "Builds a risk register in the style of the NHS clinical safety standard DCB0129: clinical hazards for this kind of system, the high risks passed on by the AI security and cyber agents, and any risks found by the optional code check. Each risk is scored impact (1-5) x likelihood (1-5); the safeguards in place lower the likelihood. Scores of 10 or more must be reduced before clinical use. Following recent work on risk management for new technology (Makhanya, 2025), it also shows knock-on risks, 'what if?' scenarios, the mix of safeguards, and an early-warning sign, owner and review date for every risk, so the register stays a live tool."),
       h("div", { class: "grid2", html: `<div><h3>Heat map (number of risks)</h3>${heatmap(r.grid)}</div><div class="result ${r.unacceptable ? "red" : "green"}"><p><b>${r.rows.length}</b> risks logged; <b>${r.unacceptable}</b> to reduce before use.${r.scenario ? `<br>Showing the what-if scenario: <b>${esc(r.scenario.name)}</b>.` : ""}</p><p class="hint">Green 1-4 accept and monitor; amber 5-9 reduce where practicable; red 10+ reduce before use.</p></div>` }));
     // What-if scenarios (stress testing)
     const sc = h("div", { class: "card" }, h("h2", {}, "What if? Stress-test the register"),
@@ -444,7 +444,73 @@
   }
 
 
-  /* ---------- 12. Give feedback (Microsoft Form inside the app) ---------- */
+
+  /* ---------- 12. Predict & prevent (models trained on open datasets by tools/train_predictors.py) ---------- */
+  let PRED = null;
+  const sigmoid = (z) => 1 / (1 + Math.exp(-z));
+  async function loadPred() { if (!PRED) PRED = await (await fetch("data/predictors.json")).json(); return PRED; }
+  async function renderPredict(p) {
+    const box = h("div", { class: "card" }, h("h2", {}, "Predict and prevent: learning from real incidents"),
+      h("p", { class: "hint" }, "Three open datasets turn trust management from a checklist into prevention. (1) The US CISA catalogue of vulnerabilities known to be exploited by attackers: a machine-learning model ranks which ones are most likely to be used in ransomware, so the suppliers of your AI system can patch those first. (2) US healthcare breaches reported to the Department of Health and Human Services: a model estimates how likely a breach is to be large, given where patient data is held. (3) Real security and safety incidents involving AI in health: what actually goes wrong. The models are simple, explainable logistic regressions trained on the open data; their accuracy is shown so you can judge how far to trust them."),
+      h("p", { html: `<span class="hint">Loading the open data...</span>` }));
+    p.append(box);
+    let d;
+    try { d = await loadPred(); } catch (e) { box.lastChild.innerHTML = `<div class="result amber">Could not load the open data.</div>`; return; }
+    box.lastChild.remove();
+    const m = d.metrics, pc = (x) => Math.round(x * 100) + "%";
+
+    // (1) KEV - patch-first list
+    const k = d.kev, vendors = Array.from(new Set(k.entries.map((e) => e.vendor))).sort();
+    const kev = h("div", { class: "card" }, h("h2", {}, "1. Which known-exploited weaknesses should be patched first?"),
+      h("p", { class: "hint", html: `Source: CISA Known Exploited Vulnerabilities catalogue (${k.entries.length} entries; ${pc(m.kev.base_rate)} linked to ransomware). Model check: cross-validated ROC AUC ${m.kev.logistic_regression.roc_auc} (0.5 = guessing, 1 = perfect); when trained on entries before 2024 and tested on 2024 onwards, AUC ${m.kev.temporal_test_2024_on.roc_auc}. In the model's top 10%, ${pc(m.kev.logistic_regression.precision_top10pct)} are ransomware-linked - ${(m.kev.logistic_regression.precision_top10pct / m.kev.base_rate).toFixed(1)} times the average. Type the suppliers your AI system, its hosting and the hospital network rely on.` }),
+      h("div", { class: "row" }, h("input", { id: "kevQ", list: "kevVendors", placeholder: "Supplier or product, e.g. Microsoft, Citrix, Fortinet, Apache", style: "flex:1;min-width:220px" }),
+        h("datalist", { id: "kevVendors" }, ...vendors.map((v) => h("option", { value: v }))),
+        h("button", { class: "btn3d small", type: "button", onclick: () => showKev() }, "Show patch-first list"),
+        h("button", { class: "btn3d small light", type: "button", onclick: () => { $("#kevQ").value = ""; showKev(); } }, "Top 15 overall")),
+      h("div", { id: "kevOut" }),
+      h("details", {}, h("summary", {}, "What the model looks at"), h("div", { html: `<p class="hint">Positive weights raise the predicted chance of ransomware use; negative weights lower it.</p><table class="data"><tr><th>Factor</th><th>Weight</th></tr>${k.weights.map((w) => `<tr><td>${esc(w.factor)}</td><td>${w.weight > 0 ? "+" : ""}${w.weight}</td></tr>`).join("")}</table>` })));
+    function showKev() {
+      const q = ($("#kevQ").value || "").trim().toLowerCase();
+      const rows = k.entries.filter((e) => !q || (e.vendor + " " + e.product + " " + e.name).toLowerCase().includes(q)).sort((a, b) => b.p - a.p).slice(0, 15);
+      const all = k.entries.filter((e) => !q || (e.vendor + " " + e.product + " " + e.name).toLowerCase().includes(q));
+      $("#kevOut").innerHTML = !rows.length ? `<div class="result amber">No known-exploited entries match "${esc(q)}".</div>` :
+        `<div class="result ${all.some((e) => e.ransomware) ? "red" : "amber"}"><p><b>${all.length}</b> known-exploited vulnerabilities${q ? ` match "${esc(q)}"` : ""}; <b>${all.filter((e) => e.ransomware).length}</b> already linked to ransomware. Highest predicted first:</p>
+        <table class="data"><tr><th>CVE</th><th>Supplier / product</th><th>Weakness</th><th>Added</th><th>Predicted ransomware use</th><th>Known?</th></tr>${rows.map((e) => `<tr><td><a href="https://nvd.nist.gov/vuln/detail/${esc(e.cve)}" target="_blank" rel="noopener">${esc(e.cve)}</a></td><td>${esc(e.vendor)}<br><span class="hint">${esc(e.product)}</span></td><td>${esc(e.name)}</td><td>${esc(e.added)}</td><td>${pill(e.p >= 0.6 ? "red" : e.p >= 0.4 ? "amber" : "green", pc(e.p))}</td><td>${e.ransomware ? "Yes" : "Not yet"}</td></tr>`).join("")}</table>
+        <p class="hint">Action: confirm with each supplier that these are patched; entries predicted high but "not yet" known are early warnings. Link to tile 6 safeguards: security updates within 14 days, multi-factor log-in, tested offline backups.</p></div>`;
+      Core.trace("Check", `Patch-first list${q ? ` for "${q}"` : ""}: ${all.length} known-exploited entries.`, "check");
+    }
+
+    // (2) HHS - breach size
+    const hh = d.hhs, ds = hh.describe;
+    const opt = (id, label, list) => h("div", {}, h("label", { for: id }, label), h("select", { id }, ...list.map((x) => h("option", { value: x }, x))));
+    const hhs = h("div", { class: "card" }, h("h2", {}, "2. If patient data is breached, how big could it be?"),
+      h("p", { class: "hint", html: `Source: ${ds.n} breaches of 500+ people reported to the US HHS Office for Civil Rights (${esc(ds.period)}), ${ds.people_affected_total.toLocaleString()} people affected. ${pc(ds.share_hacking)} were hacking or IT incidents, and they account for ${pc(ds.people_share_hacking)} of the people affected. A "large" breach here means 10,000 people or more (${pc(ds.large_share)} of reports). Model check: cross-validated ROC AUC ${m.hhs.logistic_regression.roc_auc} - a modest signal, useful for comparing designs rather than predicting one event.` }),
+      h("div", { class: "grid2" }, opt("hLoc", "Where the patient data is held", hh.locations), opt("hType", "Kind of breach", hh.types), opt("hEnt", "Type of organisation", hh.entities),
+        h("label", { class: "check" }, h("input", { type: "checkbox", id: "hBa" }), "A supplier (business associate) handles the data")),
+      h("div", { class: "row" }, h("button", { class: "btn3d small", type: "button", onclick: () => showHhs() }, "Estimate")), h("div", { id: "hhsOut" }));
+    hhs.append(chartBox(C.bars("Reported breaches by where the data was held", Object.keys(ds.by_location).map((x) => ({ "Other Portable Electronic Device": "Portable", "Electronic Medical Record": "Records", "Network Server": "Server", "Desktop Computer": "Desktop", "Paper/Films": "Paper" })[x] || x), { Breaches: Object.values(ds.by_location) }, "breaches")));
+    function showHhs() {
+      const x = { ["loc_" + $("#hLoc").value]: 1, ["type_" + $("#hType").value]: 1, ["ent_" + $("#hEnt").value]: 1, ba_present: $("#hBa").checked ? 1 : 0 };
+      const z = hh.intercept + hh.features.reduce((s, f, i) => s + (x[f] || 0) * hh.coef[i], 0);
+      // The model was trained with balanced class weights; rescale to the real share of large breaches.
+      const pb = sigmoid(z), base = ds.large_share, prob = (pb * base / 0.5) / ((pb * base / 0.5) + ((1 - pb) * (1 - base) / 0.5));
+      const obs = ds.large_rate_by_location[$("#hLoc").value];
+      $("#hhsOut").innerHTML = `<div class="result ${prob >= 0.5 ? "red" : prob >= 0.3 ? "amber" : "green"}"><p>Estimated chance that a breach like this affects 10,000+ people: <b>${pc(prob)}</b>${obs !== undefined ? ` (observed for this location: ${pc(obs)})` : ""}.</p><p class="hint">Prevention: keep patient data off shared network servers and email where possible, use the privacy tile's minimisation and pseudonymisation, encrypt stored data, and require suppliers to meet the same standard (tile 4 and tile 8).</p></div>`;
+      Core.trace("Check", `Breach-size estimate: ${pc(prob)} chance of 10,000+ people.`, prob >= 0.5 ? "alert" : "check");
+    }
+
+    // (3) AI incidents in health
+    const gi = d.incidents;
+    const inc = h("div", { class: "card" }, h("h2", {}, "3. What goes wrong with AI in health?"),
+      h("p", { class: "hint", html: `Source: ${gi.n} health-related records among ${gi.total_in_source.toLocaleString()} in the open <i>GenAI &amp; Agentic AI Security Incidents</i> dataset (Guilherme Junior, 2026, CC BY 4.0). Its own documentation warns that most categories and severities are assigned by rules, not human review, so read the counts as a guide to what happens, not as rates.` }),
+      chartBox(C.bars("Health-related AI incidents by kind", Object.keys(gi.by_attack_vector).filter((x) => x !== "other").slice(0, 8).map((x) => ({ rce: "Code exec.", deepfake: "Deepfake", misinformation: "Misinfo", "unsafe-advice": "Unsafe advice", "data-exfiltration": "Data theft", "privacy-violation": "Privacy", "auth-bypass": "Log-in bypass", "info-disclosure": "Info leak", "algorithmic-bias": "Bias" })[x] || x), { Incidents: Object.entries(gi.by_attack_vector).filter(([x]) => x !== "other").slice(0, 8).map(([, v]) => v) }, "incidents")),
+      h("div", { html: `<p>Recent examples (reviewed real-world records):</p><ul>${gi.examples.slice(0, 8).map((e) => `<li>${e.source ? `<a href="${esc(e.source)}" target="_blank" rel="noopener">${esc(e.title)}</a>` : esc(e.title)} <span class="hint">(${e.year}, ${esc(e.attack_vector)})</span></li>`).join("")}</ul><p class="hint">Each kind links to agents in this app: misinformation and unsafe advice (tile 5, LLM09; tile 7 hazards H1 and H9), data exfiltration and privacy violations (tiles 4 and 6), deepfakes and impersonation (tile 6 phishing), algorithmic bias (tile 3 fairness check).</p>` }));
+    p.append(kev, hhs, inc, colabBtn("6: train and test these models yourself"));
+    showKev(); showHhs();
+    Core.addReport("Predict and prevent", `<p>Patch-first model ROC AUC ${m.kev.logistic_regression.roc_auc}; breach-size model ROC AUC ${m.hhs.logistic_regression.roc_auc}.</p>`);
+  }
+
+  /* ---------- 13. Give feedback (Microsoft Form inside the app) ---------- */
   function renderFeedback(p) {
     const cfg = window.APP_CONFIG || {};
     const url = cfg.msFormsUrl || "";
@@ -465,7 +531,7 @@
   function renderSources(p) {
     const src = [
       ["OWASP Top 10 for Large Language Model Applications (2025)", "https://genai.owasp.org/llm-top-10/", "AI security threats LLM01-LLM10"],
-      ["Makhanya, M.T.B. (2024) The implications for risk management in the era of technological advancements. In: The Future of Risk Management. IntechOpen", "https://doi.org/10.5772/intechopen.1003899", "Knock-on risks, scenario planning and stress testing, preventive/detective/corrective controls, continuous monitoring, technology obsolescence"],
+      ["Makhanya, M.T.B. (2025) The implications for risk management in the era of technological advancements. In: The Future of Risk Management. IntechOpen", "https://doi.org/10.5772/intechopen.1003899", "Knock-on risks, scenario planning and stress testing, preventive/detective/corrective controls, continuous monitoring, technology obsolescence"],
       ["pip-audit (Python) and npm audit (JavaScript)", "https://pypi.org/project/pip-audit/", "Full checks of packages against known security flaws, to complement the built-in code check"],
       ["MITRE ATLAS", "https://atlas.mitre.org/", "Knowledge base of real attacks on machine-learning systems"],
       ["NIST AI Risk Management Framework", "https://www.nist.gov/itl/ai-risk-management-framework", "Govern, Map, Measure, Manage"],
@@ -510,7 +576,8 @@
       { id: "vmodel", icon: "🔺", label: "9. V model", desc: "Safeguards across the life cycle", render: renderVModel, color: "#145A32" },
       { id: "plan", icon: "🎯", label: "10. Action plan", desc: "All agents, one priority list", render: renderPlan, color: "#117A65" },
       { id: "sources", icon: "📚", label: "11. Sources", desc: "Frameworks and open data", render: renderSources, color: "#5D6D7E" },
-      { id: "feedback", icon: "📝", label: "12. Give feedback", desc: "8-minute evaluation form", render: renderFeedback, color: "#A04000" },
+      { id: "predict", icon: "📈", label: "12. Predict & prevent", desc: "Models on real incident data", render: renderPredict, color: "#1A5276" },
+      { id: "feedback", icon: "📝", label: "13. Give feedback", desc: "8-minute evaluation form", render: renderFeedback, color: "#A04000" },
     ],
     tour,
   });

@@ -82,7 +82,7 @@
 <li>Assessing once and never again.</li>
 </ul>
 
-<h2>4. The twelve tiles</h2>
+<h2>4. The thirteen tiles</h2>
 <p>Each tile is a large 3D button. The <b>Agent trace</b> on the right records every step the agents take: <b>Perceive</b> (what they read), <b>Plan</b> (what they decided to do), <b>Act</b> (what they worked out), <b>Check</b> (the tests they ran) and <b>Explain</b> (their reasons).</p>
 
 <h3>🧭 1. System to assess</h3>
@@ -113,7 +113,7 @@
 
 <h3>📋 7. Risk agent</h3>
 <p>Builds a risk register in the style of the NHS clinical safety standard <b>DCB0129</b>: clinical hazards for this kind of system (for example, a missed emergency or over-reliance on the tool), plus the high risks passed on by the AI security and cyber agents. Each risk is scored impact (1 to 5) x likelihood (1 to 5), shown on a heat map and given a treatment: 10 or more must be reduced before clinical use. The register downloads as a CSV file for Excel.</p>
-<p>Following recent work on risk management for new technology (Makhanya, 2024), the risk agent adds four things that keep the register a <i>live</i> tool rather than a one-off form:</p>
+<p>Following recent work on risk management for new technology (Makhanya, 2025), the risk agent adds four things that keep the register a <i>live</i> tool rather than a one-off form:</p>
 <ul>
 <li><b>Knock-on risks (dominoes):</b> connected systems mean one problem sets off others - for example out-of-date software &rarr; an unpatched weakness &rarr; ransomware &rarr; the tool is down &rarr; a red flag is missed. The agent draws the longest chains and lists risks that set off many others first, because fixing the first domino protects the rest.</li>
 <li><b>What if? scenarios (stress testing):</b> buttons for plausible bad days - the cloud provider goes down, ransomware, patients change, a new law, the main developer leaves, demand doubles. Each makes the affected risks more likely, unless a "buffer" safeguard such as tested backups softens it. Watch which risks turn red.</li>
@@ -133,7 +133,10 @@
 
 <h3>📚 11. Sources</h3>
 <p>The frameworks behind the agents (OWASP, MITRE ATLAS, NIST, NCSC, NHS, EU AI Act, ISO, the AI Incident Database) and a link to the Google Colab notebook.</p>
-<h3>📝 12. Give feedback</h3>
+<h3>📈 12. Predict and prevent</h3>
+<p>Uses three open datasets so that trust management looks ahead, not only back. <b>Patch first:</b> the US CISA catalogue of vulnerabilities known to be exploited by attackers (about 1,800 entries). A machine-learning model (logistic regression - a simple, explainable method that gives each factor a visible weight) ranks how likely each is to be used in ransomware. Type a supplier your AI system relies on, such as Microsoft or Citrix, to get a patch-first list. <b>Breach size:</b> 904 US healthcare breaches reported to the Department of Health and Human Services; a second model estimates how likely a breach is to affect 10,000 people or more, given where the data is held. <b>What goes wrong:</b> 353 health-related records from an open dataset of AI security incidents, with examples. The accuracy of each model is shown on screen (for example ROC AUC 0.76 for the ransomware model, where 0.5 is guessing and 1 is perfect) so you can judge how far to rely on it. <b>Example:</b> typing "Citrix" lists its known-exploited weaknesses with the highest predicted ransomware use first - the ones to confirm with your supplier straight away.</p>
+
+<h3>📝 13. Give feedback</h3>
 <p>The evaluation form for the ABH 2027 study, shown inside the app (the <b>Give feedback</b> button at the top opens it too). It takes about 8 minutes, is anonymous unless you leave an email, and already has Trust-Sentinel selected. If your network blocks it, open it in a new tab or use the offline form.</p>
 
 <h3>🧪 Google Colab notebook</h3>
@@ -154,5 +157,5 @@
 <h3>Why does my own clinical AI prototype score "low"?</h3><p>Because trust is earned through external validation, a clinical safety case and regulatory work, which prototypes have not done yet. The value is in the list of what to do next.</p>
 <h3>Can I change the rules or weights?</h3><p>Yes. Everything the agents know is in <code>js/knowledge.js</code> as readable data, so a local team can add its own policies.</p>
 <h3>Is any data sent away?</h3><p>No. Everything, including uploaded log files, stays in your browser.</p>
-<p class="hint">Version 1.0.0 · DOI <a href="https://doi.org/10.5281/zenodo.24804831">10.5281/zenodo.24804831</a> · Licence: MIT · Source: <a href="https://github.com/Muthuuk/Trust-Sentinel">github.com/Muthuuk/Trust-Sentinel</a> · Contact: muthu.ramachandran@forti5.tech</p>
+<p class="hint">Version 1.1.0 · DOI <a href="https://doi.org/10.5281/zenodo.24804831">10.5281/zenodo.24804831</a> · Licence: MIT · Source: <a href="https://github.com/Muthuuk/Trust-Sentinel">github.com/Muthuuk/Trust-Sentinel</a> · Contact: muthu.ramachandran@forti5.tech</p>
 </div></body></html>

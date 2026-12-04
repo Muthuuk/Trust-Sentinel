@@ -1,7 +1,7 @@
 /* config.js - settings the app owner can change without touching the code. */
 window.APP_CONFIG = {
   appName: "Trust-Sentinel",
-  version: "1.0.0",
+  version: "1.1.0",
   brand: "#1C2833",
   // Shared Microsoft Form used to evaluate all the AI agent apps; this app is pre-selected.
   // Add "Trust-Sentinel" as a choice in the form's "Which app" question so the pre-selection works.

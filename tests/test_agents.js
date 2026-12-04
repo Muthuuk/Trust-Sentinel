@@ -113,4 +113,12 @@ const clean = A.codeScan([{ path: "README.md", text: "Intended use and limitatio
 assert.strictEqual(clean.summary.high, 0);
 assert.ok(clean.suggest.includes("modelCard"));
 
+// Predict & prevent: trained models are present, sensible and better than guessing
+const pred = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "../data/predictors.json"), "utf8"));
+assert.ok(pred.metrics.kev.logistic_regression.roc_auc > 0.65 && pred.metrics.kev.temporal_test_2024_on.roc_auc > 0.6);
+assert.ok(pred.metrics.hhs.logistic_regression.roc_auc > 0.55);
+assert.strictEqual(pred.kev.coef.length, pred.kev.features.length);
+assert.ok(pred.kev.entries.length > 1500 && pred.kev.entries.every((e) => e.p >= 0 && e.p <= 1));
+assert.ok(pred.incidents.n > 100);
+
 console.log("Trust-Sentinel: all agent tests passed");
