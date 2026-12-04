@@ -48,14 +48,22 @@ def as_list(raw):
     return []
 
 
+# An identifying User-Agent pointing to this project. The snapshot host refuses Python's default one (HTTP 403).
+UA = "Trust-Sentinel/1.2 (+https://github.com/Muthuuk/Trust-Sentinel; weekly AIID snapshot refresh)"
+
+
+def get(url, timeout):
+    return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=timeout).read()
+
+
 def from_snapshot():
-    html = urllib.request.urlopen(INDEX, timeout=60).read().decode("utf-8", "replace")
+    html = get(INDEX, 60).decode("utf-8", "replace")
     stamps = sorted(set(re.findall(r"backup-(\d{14})\.tar\.bz2", html)))
     if not stamps:
         sys.exit("No snapshot links found on the AIID snapshots page; the page may have changed.")
     name = f"backup-{stamps[-1]}.tar.bz2"
     print("Downloading", name)
-    blob = urllib.request.urlopen(f"{R2}/{name}", timeout=600).read()
+    blob = get(f"{R2}/{name}", 600)
     want = {"incidents.csv", "classifications_MIT.csv", "duplicates.csv"}
     files = {}
     with tarfile.open(fileobj=io.BytesIO(blob), mode="r:bz2") as tf:
