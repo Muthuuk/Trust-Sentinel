@@ -22,12 +22,72 @@
 <li>Please tell us what you think with <b>Give feedback</b>.</li>
 </ol>
 
-<h2>3. The twelve tiles</h2>
+<h2 id="describe">3. Describing your own AI tool</h2>
+<p>Every agent works from the one description you give on tile 1, so the results are only as good as that description. It takes about 15 minutes. You do not need to upload anything - answering the questions honestly is enough. This section explains how to do it well.</p>
+
+<h3>Before you start: gather five things</h3>
+<ol>
+<li><b>One sentence on what the tool is for</b> - its <i>intended use</i>. For example: "Helps GPs decide which patients with back pain to refer for a rheumatology assessment."</li>
+<li><b>Who uses it and who is affected</b> - clinicians, patients, or both.</li>
+<li><b>What data goes in and out</b> - and whether it can identify a person.</li>
+<li><b>Where it runs</b> - in the user's browser, on a server or cloud, or inside the hospital record system.</li>
+<li><b>Any documents you already have</b> - test results, a hazard log, a DPIA, a model card, a privacy notice, training material. These are your evidence for ticking safeguards.</li>
+</ol>
+
+<h3>Answering the questions</h3>
+<p>The golden rule: <b>if you are unsure between two answers, choose the riskier one.</b> It is better to be warned about a risk you do not have than to miss one you do.</p>
+<table class="data">
+<tr><th>Question</th><th>How to choose</th><th>Example</th></tr>
+<tr><td>Main purpose</td><td>Pick what the tool actually influences. If it could change what happens to a patient, it is not "information only", even if it says "for guidance".</td><td>A tool that suggests whether to refer is "early detection or triage".</td></tr>
+<tr><td>Who uses it</td><td>Choose "both" if patients can see or use any part of it, even if clinicians are the main users.</td><td>A clinician tool with a patient symptom diary is "both".</td></tr>
+<tr><td>Patient data</td><td>"None" only if no real patient data is ever used, including in testing. Data with the name removed but NHS number, date of birth or full postcode kept is still identifiable.</td><td>A tool trained on a hospital extract with names removed but dates of birth kept is "identifiable".</td></tr>
+<tr><td>Where it runs</td><td>Choose where the data is processed, not where the screen is. A web page that sends answers to a server runs "on a web server or cloud".</td><td>An app hosted on Render that calls an AI service is "server or cloud".</td></tr>
+<tr><td>Kind of AI</td><td>Tick every kind involved. Many tools combine rules with a model.</td><td>Safety rules plus a risk model: tick "rules" and "machine learning".</td></tr>
+<tr><td>Extra abilities</td><td>Tick "takes actions" if it can send, write, book or order anything without a person pressing the final button. Tick "searches a document store" if it looks up guidelines or records to answer.</td><td>A chatbot that books appointments "takes actions".</td></tr>
+<tr><td>Devices or blockchain</td><td>Tick if it reads from medical devices, wearables or sensors, or writes records to a blockchain.</td><td>A tool reading a home blood-pressure cuff connects to devices.</td></tr>
+</table>
+
+<h3>Ticking safeguards: only with evidence</h3>
+<p>Tick a safeguard only if it is <b>already in place</b> and you could <b>show someone the evidence</b> - a document, a test report, a setting or a link. Do not tick things that are planned or "mostly done": leave them unticked and they will appear in the action plan, which is where planned work belongs. Examples of evidence:</p>
+<ul>
+<li><b>Tested on held-out data:</b> a results table or paper. <b>External validation:</b> results from another hospital or population.</li>
+<li><b>Named clinician signs off:</b> the workflow or screen where they do it. <b>Clinical safety case:</b> the hazard log and safety case report (DCB0129).</li>
+<li><b>DPIA:</b> the signed assessment. <b>Privacy notice:</b> its web link.</li>
+<li><b>Multi-factor log-in, encryption, backups:</b> the settings or a hosting provider's certificate. <b>Penetration test:</b> the report and date.</li>
+<li><b>Model card, version control:</b> the document and the code repository (a DOI is ideal).</li>
+</ul>
+<p>The optional <b>code check</b> on tile 1 can confirm some of these automatically - for example tests, a licence, release records and automatic security checks.</p>
+
+<h3>Choosing regulations</h3>
+<p>Tick every place where the tool is used <i>or</i> where its users or patients are. A tool built in the UK but used by a hospital in Italy needs both UK and EU. "International" adds WHO guidance and ISO standards, which are useful for anyone.</p>
+
+<h3>After you run the agents</h3>
+<ol>
+<li>Start with <b>10. Action plan</b> - it combines every agent's advice into one list in priority order.</li>
+<li>Look at <b>9. V model</b> to see which life-cycle stage is weakest.</li>
+<li>Try the <b>what-if</b> buttons on <b>7. Risk</b> to see which risks turn red on a bad day.</li>
+<li>Press <b>Export report</b> at the top and <b>Download register</b> on tile 7. Save them with the date and the tool's version number.</li>
+<li><b>Re-run the assessment</b> whenever the tool changes (a new model, new data, new users or a new place) and at least once a year, and compare with the last report.</li>
+</ol>
+
+<h3>A worked example</h3>
+<p>The ready-made SpA-Sentinel example shows a completed description: purpose "early detection or triage"; used by both clinicians and patients; no real patient data (it uses made-up and typed-in examples); runs on a web server; rules plus machine learning; no extra abilities. Thirteen safeguards are ticked, each backed by evidence in its public GitHub project - such as plain-language explanations, a named clinician sign-off, hard safety rules and release records with a DOI. Load it on tile 1 and compare it with your own tool.</p>
+
+<h3>Common mistakes</h3>
+<ul>
+<li>Choosing "information only" for a tool that guides decisions about real patients.</li>
+<li>Choosing "no patient data" when real records were used to train or test the model.</li>
+<li>Ticking safeguards that are planned rather than done.</li>
+<li>Forgetting the EU or US when users are abroad.</li>
+<li>Assessing once and never again.</li>
+</ul>
+
+<h2>4. The twelve tiles</h2>
 <p>Each tile is a large 3D button. The <b>Agent trace</b> on the right records every step the agents take: <b>Perceive</b> (what they read), <b>Plan</b> (what they decided to do), <b>Act</b> (what they worked out), <b>Check</b> (the tests they ran) and <b>Explain</b> (their reasons).</p>
 
 <h3>🧭 1. System to assess</h3>
 <p>Describe the AI system once: what it is for, who uses it, what patient data it handles, where it runs, what kind of AI it uses (rules, machine learning or a large language model), and whether it can act by itself. Then tick the safeguards it already has, grouped as Evidence, People, Organisation, Safety, Legal, Security and Privacy, and choose the regulations to check (UK, EU, US and international standards). Press <b>Run all the agents</b>. If you change anything, the agents re-run automatically when you open another tile.</p>
-<p><b>Assessing your own AI tool:</b> choose "My own AI system (start blank)", describe it and tick the safeguards it already has. You do not need to upload anything - the questions are enough. Tick "Connects to medical devices or sensors" or "Stores records on a blockchain" if they apply; each adds its own risks.</p>
+<p><b>Assessing your own AI tool:</b> choose "My own AI system (start blank)", describe it and tick the safeguards it already has - see <a href="#describe">section 3</a> for how to describe it well. You do not need to upload anything - the questions are enough. Tick "Connects to medical devices or sensors" or "Stores records on a blockchain" if they apply; each adds its own risks.</p>
 <p><b>Optional code check:</b> to add evidence from the code itself, choose the project's files or folder, or paste a public GitHub link. Trust-Sentinel reads the files <i>inside your own browser</i> (nothing is uploaded) and looks for: outdated packages with well-known security flaws; passwords or keys typed into the code; personal data such as NHS numbers or emails in data files and notebooks; risky code (for example switched-off HTTPS checks or loading model files that could run hidden code); and signs of good practice such as tests, a licence, a model card, release records and automatic security checks. Safeguards the code suggests are offered for you to confirm, and serious findings are added to the risk register. Press "Try a made-up risky project" to see an example. The package check uses a short built-in list, so also run <code>pip-audit</code> or <code>npm audit</code> for a full check. Code cannot show clinical validation, governance or training, so the ticks are still needed.</p>
 
 <h3>🤝 2. Trust agent</h3>
@@ -79,10 +139,10 @@
 <h3>🧪 Google Colab notebook</h3>
 <p>The <b>Explore in Google Colab</b> buttons on the Ethics, Privacy, Cyber and V-model tiles open a free online notebook that runs in your browser - no installation. It runs the very same agent code as the app for four example systems, draws the V model as a heat map, builds a made-up biased risk model to show why one threshold for everyone can be unfair (and why fixing one fairness measure can break another), repeats the k-anonymity steps with an extra l-diversity check, and trains a machine-learning model to hunt for attacks in the access log. Press <b>Runtime → Run all</b>.</p>
 
-<h2>4. How the agents work together</h2>
+<h2>5. How the agents work together</h2>
 <p>All the agents read the same description of the system, so their answers are consistent. The AI security and cyber agents pass their high-rated threats to the risk agent, which adds them to the register. The ethics and privacy agents share safeguards with the trust agent, and the V-model view places every one of them in the life cycle. The orchestrator then combines every finding into one plan. This mirrors how a real assurance team works - clinical safety, information governance and cyber security each look at the system, then agree one set of actions - but in seconds rather than weeks, and with the reasoning visible.</p>
 
-<h2>5. Limits you must know</h2>
+<h2>6. Limits you must know</h2>
 <ul>
 <li>The knowledge base (<code>js/knowledge.js</code>) is a <b>plain-language summary</b> of public frameworks written for teaching and research. It is incomplete, may go out of date, and is <b>not legal, regulatory or security advice</b>.</li>
 <li>The agents are transparent rule-based and statistical programs. They do not use a large language model, so they cannot invent findings - but they also only know what is in the knowledge base.</li>
@@ -90,7 +150,7 @@
 <li>The access log and the chatbot example are made-up. Do not upload real security logs or patient data.</li>
 </ul>
 
-<h2>6. Questions</h2>
+<h2>7. Questions</h2>
 <h3>Why does my own clinical AI prototype score "low"?</h3><p>Because trust is earned through external validation, a clinical safety case and regulatory work, which prototypes have not done yet. The value is in the list of what to do next.</p>
 <h3>Can I change the rules or weights?</h3><p>Yes. Everything the agents know is in <code>js/knowledge.js</code> as readable data, so a local team can add its own policies.</p>
 <h3>Is any data sent away?</h3><p>No. Everything, including uploaded log files, stays in your browser.</p>

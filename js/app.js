@@ -27,7 +27,7 @@
     K.CONTROLS.forEach((c) => (groups[c.group] = groups[c.group] || []).push(c));
     const card = h("div", { class: "card" },
       h("h2", {}, "Which AI system are we assessing?"),
-      h("p", { class: "hint" }, "Pick one of the example clinical AI apps or describe your own, tick the safeguards it already has, and choose the regulations that apply. Every agent then works from this one description."),
+      h("p", { class: "hint", html: 'Pick one of the example clinical AI apps or describe your own, tick the safeguards it already has, and choose the regulations that apply. Every agent then works from this one description. <b>Describing your own tool?</b> Read <a href="guide.html#describe" target="_blank" rel="noopener">how to describe it well</a> (about 15 minutes): if unsure between two answers choose the riskier one, and tick a safeguard only if you could show the evidence.' }),
       h("div", { class: "grid2" },
         sel("pf_example", "Start from an example", Object.keys(K.PROFILES).map((k) => [k, k]).concat([["custom", "My own AI system (start blank)"]]), state.name),
         h("div", { class: "row" }, h("button", { class: "btn3d light", type: "button", onclick: loadExample }, "Load example"))),
