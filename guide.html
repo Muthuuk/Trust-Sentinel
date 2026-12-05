@@ -161,4 +161,16 @@
 <h3>Can I change the rules or weights?</h3><p>Yes. Everything the agents know is in <code>js/knowledge.js</code> as readable data, so a local team can add its own policies.</p>
 <h3>Is any data sent away?</h3><p>No. Everything, including uploaded log files, stays in your browser.</p>
 <p class="hint">Version 1.2.0 · DOI <a href="https://doi.org/10.5281/zenodo.24804831">10.5281/zenodo.24804831</a> · Licence: MIT · Source: <a href="https://github.com/Muthuuk/Trust-Sentinel">github.com/Muthuuk/Trust-Sentinel</a> · Contact: muthu.ramachandran@forti5.tech</p>
-</div></body></html>
+</div><!-- Anonymous usage counting with GoatCounter (goatcounter.com): page visits and button clicks for this app,
+     with no cookies and no personal data. Visits are counted as "trust-sentinel/home" and clicks as "trust-sentinel/click/<button label>". -->
+<script>
+  window.goatcounter = { path: function (p) { return "trust-sentinel" + (p === "/" || p === "/index.html" ? "/home" : p); } };
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("button, a");
+    if (!b || !window.goatcounter || !window.goatcounter.count) return;
+    var t = (b.innerText || b.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim().slice(0, 60);
+    if (t) window.goatcounter.count({ path: "trust-sentinel/click/" + t, title: t, event: true });
+  });
+</script>
+<script data-goatcounter="https://muthu-ai-apps.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>
